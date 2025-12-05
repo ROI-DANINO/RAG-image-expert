@@ -11,6 +11,9 @@ class ChatMessage extends HTMLElement {
     }
 
     connectedCallback() {
+        // Ensure message doesn't shrink and keeps layout
+        this.style.display = 'flex';
+        this.style.flexShrink = '0';
         this.render();
     }
 

@@ -54,6 +54,34 @@ class APIService {
     }
 
     /**
+     * Generate an image based on prompt and settings
+     * @param {Object} params - Generation parameters
+     * @returns {Promise<Object>} Generation result
+     */
+    async generateImage(params) {
+        try {
+            const response = await fetch(API_CONFIG.ENDPOINTS.GENERATE_IMAGE, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    ...apiKeyManager.getHeaders()
+                },
+                body: JSON.stringify(params)
+            });
+
+            if (!response.ok) {
+                const errorText = await response.text();
+                throw new Error(`Generation failed: ${response.status} - ${errorText}`);
+            }
+
+            return await response.json();
+        } catch (error) {
+            console.error('Error generating image:', error);
+            throw error;
+        }
+    }
+
+    /**
      * Submit user feedback for a response
      * @param {Object} feedbackData - Feedback details
      * @returns {Promise<Object>} Success response

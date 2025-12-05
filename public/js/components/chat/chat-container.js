@@ -17,6 +17,12 @@ class ChatContainer extends HTMLElement {
     }
 
     connectedCallback() {
+        // Host styles to behave like the original flex container
+        this.style.display = 'flex';
+        this.style.flexDirection = 'column';
+        this.style.flex = '1';
+        this.style.overflow = 'hidden';
+
         this.render();
         this.attachEventListeners();
         this.welcome();
@@ -24,11 +30,11 @@ class ChatContainer extends HTMLElement {
 
     render() {
         this.innerHTML = `
-            <div class="chat-messages" id="chatMessages">
+            <div class="chat-container" id="chatMessages" style="flex: 1; overflow-y: auto;">
                 <!-- Messages will appear here -->
             </div>
             
-            <chat-input id="mainInput"></chat-input>
+            <chat-input id="mainInput" style="display: block;"></chat-input>
         `;
     }
 
@@ -68,6 +74,7 @@ class ChatContainer extends HTMLElement {
     attachEventListeners() {
         const input = this.querySelector('chat-input');
         input.addEventListener('message-sent', (e) => this.handleMessageSent(e.detail));
+        input.addEventListener('generation-requested', (e) => this.handleGenerationRequest(e.detail));
     }
 
     async handleMessageSent({ message, images }) {
@@ -77,7 +84,6 @@ class ChatContainer extends HTMLElement {
             this.isFirstMessage = false;
         }
 
-        const messagesContainer = this.querySelector('#chatMessages');
         const input = this.querySelector('chat-input');
 
         // 1. Render User Message
@@ -87,7 +93,7 @@ class ChatContainer extends HTMLElement {
         input.setDisabled(true);
 
         // 3. Show Loading
-        const loadingId = this.showLoading();
+        const loadingId = this.showLoading('Thinking');
 
         try {
             // 4. API Call
@@ -103,6 +109,63 @@ class ChatContainer extends HTMLElement {
 
             // 6. Render Assistant Response
             this.addMessage(data.response, false, null, data.context, message);
+
+        } catch (error) {
+            this.removeLoading(loadingId);
+            this.showError(error.message);
+        } finally {
+            // 7. Unlock Input
+            input.setDisabled(false);
+        }
+    }
+
+    async handleGenerationRequest({ prompt, settings, images }) {
+        if (this.isFirstMessage) {
+            const welcome = this.querySelector('.welcome');
+            if (welcome) welcome.remove();
+            this.isFirstMessage = false;
+        }
+
+        const input = this.querySelector('chat-input');
+
+        // 1. Render User Message (with settings details)
+        const details = `**Generating Image:** ${settings.model} (${settings.aspect_ratio})`;
+        this.addMessage(`${prompt}\n\n_${details}_`, true, images);
+
+        // 2. Lock Input
+        input.setDisabled(true);
+
+        // 3. Show Loading
+        const loadingId = this.showLoading('Generating Image');
+
+        try {
+            // 4. API Call
+            const data = await apiService.generateImage({
+                prompt,
+                ...settings,
+                sessionId: this.sessionId
+            });
+
+            // 5. Remove Loading
+            this.removeLoading(loadingId);
+
+            // 6. Format Response
+            let content = `**Enhanced Prompt:** ${data.enhancedPrompt}\n\n`;
+            
+            if (data.images && data.images.length > 0) {
+                // Add images as markdown or utilize the images prop if we supported urls there
+                // Since chat-message supports images prop with base64/url, let's try to use that
+                // But chat-message expects {data: url, name: name}
+                
+                const resultImages = data.images.map((url, i) => ({
+                    data: url,
+                    name: `Generated Image ${i+1}`
+                }));
+
+                this.addMessage(content, false, resultImages, null, prompt);
+            } else {
+                this.addMessage(content + "\n_(No images returned)_", false, null, null, prompt);
+            }
 
         } catch (error) {
             this.removeLoading(loadingId);
@@ -132,7 +195,7 @@ class ChatContainer extends HTMLElement {
         if (!isUser) {
             const feedbackId = 'feedback-' + Date.now();
             const feedbackWidget = document.createElement('feedback-widget');
-            feedbackWidget.setAttribute('slot', 'feedback'); // Use slot if we used Shadow DOM, but here we just append
+            feedbackWidget.setAttribute('slot', 'feedback');
             feedbackWidget.setAttribute('feedback-id', feedbackId);
             feedbackWidget.setAttribute('session-id', this.sessionId);
             
@@ -140,13 +203,6 @@ class ChatContainer extends HTMLElement {
             feedbackWidget.setAttribute('response-text', content);
             if (context) feedbackWidget.setAttribute('rag-context', JSON.stringify(context));
 
-            // Append directly to the message element (since we're not using shadow DOM slot in render yet)
-            // Ideally, chat-message should handle the slot. 
-            // Let's look at chat-message render: <slot name="feedback"></slot>
-            // Since we are not using Shadow DOM on chat-message (just innerHTML), 
-            // the <slot> won't work as expected in light DOM.
-            // We should append it manually to the message content.
-            
             // Wait for render to finish
             setTimeout(() => {
                 const contentDiv = messageEl.querySelector('.message-content');
@@ -158,13 +214,13 @@ class ChatContainer extends HTMLElement {
         this.scrollToBottom();
     }
 
-    showLoading() {
+    showLoading(text = 'Thinking') {
         const container = this.querySelector('#chatMessages');
         const loadingDiv = document.createElement('div');
         loadingDiv.className = 'message assistant loading-message';
         loadingDiv.innerHTML = `
             <div class="message-content loading">
-                <span>Thinking</span>
+                <span>${text}</span>
                 <div class="loading-dots">
                     <span></span>
                     <span></span>
@@ -192,11 +248,8 @@ class ChatContainer extends HTMLElement {
 
     scrollToBottom() {
         const container = this.querySelector('#chatMessages');
-        // Use setTimeout to ensure DOM update is complete
         setTimeout(() => {
             container.scrollTop = container.scrollHeight;
-            // Also scroll window if needed (for mobile)
-            // window.scrollTo(0, document.body.scrollHeight);
         }, 0);
     }
 }

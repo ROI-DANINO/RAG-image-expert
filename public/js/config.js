@@ -62,6 +62,28 @@ export const UI_CONFIG = {
     DEBOUNCE_DELAY: 300
 };
 
+export const IMAGE_GEN_DEFAULTS = {
+    MODELS: [
+        { id: 'flux-schnell', name: 'Flux Schnell (Fast)', provider: 'fal' },
+        { id: 'flux-dev', name: 'Flux Dev (High Quality)', provider: 'fal' },
+        { id: 'flux-pro', name: 'Flux Pro (Ultra)', provider: 'fal' }
+    ],
+    ASPECT_RATIOS: [
+        { id: 'square_hd', label: 'Square (1:1)', width: 1024, height: 1024 },
+        { id: 'portrait_16_9', label: 'Portrait (9:16)', width: 576, height: 1024 },
+        { id: 'landscape_16_9', label: 'Landscape (16:9)', width: 1024, height: 576 },
+        { id: 'portrait_4_3', label: 'Portrait (3:4)', width: 768, height: 1024 },
+        { id: 'landscape_4_3', label: 'Landscape (4:3)', width: 1024, height: 768 }
+    ],
+    DEFAULT_SETTINGS: {
+        model: 'flux-schnell',
+        aspect_ratio: 'square_hd',
+        num_images: 1,
+        safety_tolerance: '2', // 1 (strict) to 5 (permissive)
+        seed: null
+    }
+};
+
 export const STORAGE_KEYS = {
     API_KEYS: 'apiKeys',
     SESSION_ID: 'sessionId',
