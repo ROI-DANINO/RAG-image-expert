@@ -46,6 +46,19 @@ class FeedbackDB {
       }
     }
 
+    // Migration: Add generation metadata columns
+    try {
+      this.db.exec(`ALTER TABLE feedback ADD COLUMN generation_model TEXT`);
+      this.db.exec(`ALTER TABLE feedback ADD COLUMN generation_mode TEXT`);
+      this.db.exec(`ALTER TABLE feedback ADD COLUMN generation_settings TEXT`);
+      console.log('✅ Feedback table extended with generation metadata columns');
+    } catch (err) {
+      // Columns already exist, ignore error
+      if (!err.message.includes('duplicate column name')) {
+        console.error('Migration error:', err.message);
+      }
+    }
+
     // Create indexes for faster queries
     this.db.exec(`
       CREATE INDEX IF NOT EXISTS idx_session
@@ -86,7 +99,10 @@ class FeedbackDB {
       branchId,
       queryText,
       responseText,
-      ragContext
+      ragContext,
+      generationModel,
+      generationMode,
+      generationSettings
     } = data;
 
     let imagePath = null;
@@ -113,8 +129,9 @@ class FeedbackDB {
     const stmt = this.db.prepare(`
       INSERT INTO feedback (
         feedback_id, session_id, timestamp, thumbs, rating, notes, result_image_path,
-        message_id, branch_id, query_text, response_text, rag_context
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        message_id, branch_id, query_text, response_text, rag_context,
+        generation_model, generation_mode, generation_settings
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
     stmt.run(
@@ -129,7 +146,10 @@ class FeedbackDB {
       branchId || null,
       queryText || null,
       responseText || null,
-      ragContext ? JSON.stringify(ragContext) : null
+      ragContext ? JSON.stringify(ragContext) : null,
+      generationModel || null,
+      generationMode || null,
+      generationSettings ? JSON.stringify(generationSettings) : null
     );
 
     return { success: true, feedbackId };

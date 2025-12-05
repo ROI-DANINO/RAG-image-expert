@@ -228,9 +228,9 @@ class ChatContainer extends HTMLElement {
                     name: `Generated Image ${i+1}`
                 }));
 
-                this.addMessage(content, false, resultImages, null, prompt);
+                this.addMessage(content, false, resultImages, null, prompt, data.metadata);
             } else {
-                this.addMessage(content + "\n_(No images returned)_", false, null, null, prompt);
+                this.addMessage(content + "\n_(No images returned)_", false, null, null, prompt, data.metadata);
             }
 
         } catch (error) {
@@ -242,17 +242,17 @@ class ChatContainer extends HTMLElement {
         }
     }
 
-    addMessage(content, isUser, images = null, context = null, userQuery = null) {
+    addMessage(content, isUser, images = null, context = null, userQuery = null, generationMetadata = null) {
         const container = this.querySelector('#chatMessages');
         const messageEl = document.createElement('chat-message');
-        
+
         messageEl.setAttribute('role', isUser ? 'user' : 'assistant');
         messageEl.setAttribute('content', content);
-        
+
         if (images) {
             messageEl.setAttribute('images', JSON.stringify(images));
         }
-        
+
         if (context) {
             messageEl.setAttribute('context', JSON.stringify(context));
         }
@@ -264,10 +264,17 @@ class ChatContainer extends HTMLElement {
             feedbackWidget.setAttribute('slot', 'feedback');
             feedbackWidget.setAttribute('feedback-id', feedbackId);
             feedbackWidget.setAttribute('session-id', this.sessionId);
-            
+
             if (userQuery) feedbackWidget.setAttribute('query-text', userQuery);
             feedbackWidget.setAttribute('response-text', content);
             if (context) feedbackWidget.setAttribute('rag-context', JSON.stringify(context));
+
+            // Add generation metadata if available
+            if (generationMetadata) {
+                feedbackWidget.setAttribute('generation-model', generationMetadata.modelUsed || generationMetadata.model || 'unknown');
+                feedbackWidget.setAttribute('generation-mode', generationMetadata.mode || 'text-to-image');
+                feedbackWidget.setAttribute('generation-settings', JSON.stringify(generationMetadata));
+            }
 
             // Wait for render to finish
             setTimeout(() => {

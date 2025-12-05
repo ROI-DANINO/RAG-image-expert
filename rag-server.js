@@ -892,7 +892,15 @@ RESPONSE RULES:
             originalPrompt: prompt,
             enhancedPrompt,
             images: result.images,
-            metadata: { ...result.metadata, mode: 'image-to-image' }
+            metadata: {
+              ...result.metadata,
+              mode: 'image-to-image',
+              modelUsed: 'flux-general',
+              referenceStrength: options.reference_strength || 0.75,
+              imageSize: options.aspect_ratio || options.image_size || 'landscape_4_3',
+              numInferenceSteps: 28,
+              guidanceScale: 3.5
+            }
           });
 
         } else {
@@ -936,7 +944,12 @@ RESPONSE RULES:
             originalPrompt: prompt,
             enhancedPrompt,
             images: result.images,
-            metadata: result.metadata
+            metadata: {
+              ...result.metadata,
+              mode: 'text-to-image',
+              modelUsed: model,
+              ...options // Include all user-provided options (aspect_ratio, num_inference_steps, etc.)
+            }
           });
         }
 

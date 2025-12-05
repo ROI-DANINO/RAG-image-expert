@@ -174,7 +174,14 @@ class FeedbackWidget extends HTMLElement {
                 ragContext: this.getAttribute('rag-context')
             };
 
-            await apiService.submitFeedback({ ...data, ...contextData });
+            // Add generation metadata if available
+            const generationData = {
+                generationModel: this.getAttribute('generation-model'),
+                generationMode: this.getAttribute('generation-mode'),
+                generationSettings: this.getAttribute('generation-settings')
+            };
+
+            await apiService.submitFeedback({ ...data, ...contextData, ...generationData });
 
             this.innerHTML = '<span style="color: #4ade80; padding: 10px;">✓ Thanks for your feedback!</span>';
         } catch (error) {
