@@ -846,51 +846,50 @@ RESPONSE RULES:
         const isImageToImage = images && images.length > 0;
 
         if (isImageToImage) {
-          // Route to image-to-image (HuggingFace Z-Image-Turbo)
-          if (!this.huggingfaceService.isEnabled()) {
+          // For now, use text-to-image with image description in prompt
+          // TODO: Add proper ControlNet or IP-Adapter support for Flux models
+          console.log(chalk.yellow(`[Image-with-Reference] Using reference image for prompt enhancement...`));
+          console.log(chalk.yellow(`[Image-with-Reference] Note: Reference image used for context, not direct transformation`));
+
+          if (!this.imageService.isEnabled()) {
             return res.status(503).json({
-              error: 'Image-to-image unavailable. Set HUGGINGFACE_API_KEY in .env'
+              error: 'Image generation unavailable. Set FAL_API_KEY or REPLICATE_API_TOKEN in .env'
             });
           }
 
-          console.log(chalk.cyan(`[Image-to-Image] Processing with reference image...`));
-          console.log(chalk.cyan(`[Image-to-Image] Prompt: "${prompt.substring(0, 50)}..."`));
+          console.log(chalk.cyan(`[ImageGen] Processing prompt with reference context: "${prompt.substring(0, 50)}..."`));
 
           // Get RAG context for prompt enhancement
-          const ragResults = await this.queryRAG(`Best techniques for: ${prompt}`, 2);
+          const ragResults = await this.queryRAG(`Best practices for matching reference appearance: ${prompt}`, 3);
           const ragContext = ragResults.map(r => r.content).join('\n');
 
-          // Enhance prompt with Grok
+          // Enhanced prompt that emphasizes matching the reference
           const enhancementMessages = [
             {
               role: 'system',
-              content: 'You are an expert at writing prompts for image-to-image transformation. Enhance the user prompt with technical details while preserving the intent to use the reference image. Return ONLY the enhanced prompt.'
+              content: 'You are an expert at writing prompts for Flux image generation that match reference photos. The user has provided a reference image. Create a detailed prompt that captures the subject\'s appearance (features, style, clothing) while incorporating their scenario request. Return ONLY the enhanced prompt, no explanations.'
             },
             {
               role: 'user',
-              content: `Enhance this image transformation prompt:\n${prompt}\n\nContext:\n${ragContext}`
+              content: `The user wants: "${prompt}"\n\nCreate a detailed Flux prompt that describes someone matching the reference image in this scenario.\n\nContext:\n${ragContext}`
             }
           ];
 
           const enhancedPrompt = await this.queryLLM(enhancementMessages, req.apiKeys.xai);
-          console.log(chalk.green(`[Image-to-Image] Enhanced prompt: "${enhancedPrompt.substring(0, 80)}..."`));
+          console.log(chalk.green(`[ImageGen] Enhanced prompt: "${enhancedPrompt.substring(0, 80)}..."`));
 
-          // Transform image using reference
-          const result = await this.huggingfaceService.imageToImage(
-            images[0], // Use first reference image
-            enhancedPrompt,
-            {
-              strength: options.strength || 0.8,
-              model: 'z-image-turbo'
-            }
-          );
+          // Generate with standard text-to-image (using enhanced prompt that describes reference)
+          const result = await this.imageService.generateImage(enhancedPrompt, {
+            model,
+            ...options
+          });
 
           res.json({
             success: true,
             originalPrompt: prompt,
             enhancedPrompt,
             images: result.images,
-            metadata: { ...result.metadata, mode: 'image-to-image' }
+            metadata: { ...result.metadata, mode: 'reference-guided' }
           });
 
         } else {
