@@ -16,6 +16,10 @@
             <h1>RAG Image Expert</h1>
             <p>AI-powered assistant for photorealistic prompts, LoRA training & Instagram authenticity</p>
             <div class="header-actions">
+                <button class="settings-btn" id="newChatButton" title="Start New Conversation" aria-label="New chat">
+                    <span style="font-size: 18px;">➕</span>
+                    <span style="font-size: 11px; display: block; margin-top: 2px;">New Chat</span>
+                </button>
                 <button class="settings-btn" id="settingsButton" title="API Configuration & Settings" aria-label="Open settings">
                     <span style="font-size: 18px;">⚙️</span>
                     <span style="font-size: 11px; display: block; margin-top: 2px;">API Config</span>
@@ -24,7 +28,7 @@
         </div>
 
         <!-- New Component-Based Chat -->
-        <chat-container></chat-container>
+        <chat-container id="chatContainer"></chat-container>
     </div>
 
     <!-- External libraries -->
@@ -40,6 +44,14 @@
         import '/js/components/settings/api-key-input.js';
         import '/js/components/settings/service-status.js';
         import '/js/components/chat/chat-container.js';
+
+        // New Chat button event listener
+        document.getElementById('newChatButton').addEventListener('click', () => {
+            const chatContainer = document.getElementById('chatContainer');
+            if (chatContainer && chatContainer.startNewSession) {
+                chatContainer.startNewSession();
+            }
+        });
 
         // Settings button event listener
         document.getElementById('settingsButton').addEventListener('click', () => {

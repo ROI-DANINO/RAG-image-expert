@@ -12,11 +12,28 @@ import './feedback-widget.js';
 class ChatContainer extends HTMLElement {
     constructor() {
         super();
-        this.sessionId = 'session-' + Date.now();
+        // Persist sessionId across page refreshes
+        this.sessionId = this.loadOrCreateSession();
         this.isFirstMessage = true;
     }
 
-    connectedCallback() {
+    loadOrCreateSession() {
+        // Check if we have a session in localStorage
+        const storedSessionId = localStorage.getItem('currentSessionId');
+
+        if (storedSessionId) {
+            console.log('[ChatContainer] Resuming session:', storedSessionId);
+            return storedSessionId;
+        }
+
+        // Create new session
+        const newSessionId = 'session-' + Date.now();
+        localStorage.setItem('currentSessionId', newSessionId);
+        console.log('[ChatContainer] Created new session:', newSessionId);
+        return newSessionId;
+    }
+
+    async connectedCallback() {
         // Host styles to behave like the original flex container
         this.style.display = 'flex';
         this.style.flexDirection = 'column';
@@ -25,7 +42,49 @@ class ChatContainer extends HTMLElement {
 
         this.render();
         this.attachEventListeners();
-        this.welcome();
+
+        // Try to load existing messages first
+        await this.loadSessionHistory();
+
+        // Show welcome if no messages loaded
+        if (this.isFirstMessage) {
+            this.welcome();
+        }
+    }
+
+    async loadSessionHistory() {
+        try {
+            const response = await fetch(`/sessions/${this.sessionId}`);
+
+            if (response.ok) {
+                const data = await response.json();
+                const messages = data.messages || [];
+
+                if (messages.length > 0) {
+                    console.log(`[ChatContainer] Loaded ${messages.length} messages from session`);
+                    this.isFirstMessage = false;
+
+                    // Render each message
+                    messages.forEach(msg => {
+                        this.addMessage(
+                            msg.content,
+                            msg.role === 'user',
+                            null, // images (not stored currently)
+                            null, // context
+                            null  // userQuery
+                        );
+                    });
+                }
+            } else if (response.status === 404) {
+                // Session doesn't exist yet - that's okay
+                console.log('[ChatContainer] No existing session found');
+            } else if (response.status === 400) {
+                // Session persistence disabled
+                console.log('[ChatContainer] Session persistence is disabled');
+            }
+        } catch (error) {
+            console.error('[ChatContainer] Failed to load session history:', error);
+        }
     }
 
     render() {
@@ -251,6 +310,30 @@ class ChatContainer extends HTMLElement {
         setTimeout(() => {
             container.scrollTop = container.scrollHeight;
         }, 0);
+    }
+
+    /**
+     * Start a new chat session
+     * Public method called from UI button
+     */
+    startNewSession() {
+        // Clear current session from localStorage
+        localStorage.removeItem('currentSessionId');
+
+        // Create new session
+        this.sessionId = 'session-' + Date.now();
+        localStorage.setItem('currentSessionId', this.sessionId);
+        console.log('[ChatContainer] Started new session:', this.sessionId);
+
+        // Clear chat UI
+        const container = this.querySelector('#chatMessages');
+        container.innerHTML = '';
+
+        // Reset state
+        this.isFirstMessage = true;
+
+        // Show welcome message
+        this.welcome();
     }
 }
 
