@@ -876,7 +876,7 @@ RESPONSE RULES:
           console.log(chalk.green(`[Image-to-Image] Enhanced prompt: "${enhancedPrompt.substring(0, 80)}..."`));
 
           // Transform image using reference
-          const result = await this.huggingfaceService.transformImage(
+          const result = await this.huggingfaceService.imageToImage(
             images[0], // Use first reference image
             enhancedPrompt,
             {
