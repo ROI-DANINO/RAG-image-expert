@@ -32,6 +32,18 @@ app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
+// Middleware to accept API keys from request headers (fallback to .env)
+// This allows users to manage API keys in the UI instead of editing .env files
+app.use((req, res, next) => {
+  req.apiKeys = {
+    xai: req.headers['x-xai-api-key'] || process.env.XAI_API_KEY || process.env.AI_API_KEY,
+    fal: req.headers['x-fal-api-key'] || process.env.FAL_API_KEY,
+    replicate: req.headers['x-replicate-api-token'] || process.env.REPLICATE_API_TOKEN,
+    huggingface: req.headers['x-huggingface-api-key'] || process.env.HUGGINGFACE_API_KEY
+  };
+  next();
+});
+
 // Serve static files from public directory
 app.use(express.static(join(__dirname, 'public')));
 
@@ -74,9 +86,9 @@ class RAGServer {
     this.isLocal = this.baseURL.includes('localhost') || this.baseURL.includes('127.0.0.1');
 
     if (!this.isLocal && !this.apiKey) {
-      console.error(chalk.red('Error: No API key found!'));
-      console.error(chalk.yellow('Set XAI_API_KEY or AI_API_KEY in .env file'));
-      process.exit(1);
+      console.warn(chalk.yellow('Warning: No XAI_API_KEY found in .env file.'));
+      console.warn(chalk.yellow('API keys can be provided via UI Settings or .env file.'));
+      console.warn(chalk.yellow('Server will continue, but LLM requests will fail without a valid key.'));
     }
 
     this.systemPrompt = `Expert AI Image Generation Assistant - photorealistic prompts, LoRA training, Instagram authenticity.
@@ -354,7 +366,7 @@ RESPONSE RULES:
     }
   }
 
-  async queryLLM(messages) {
+  async queryLLM(messages, apiKey = null) {
     const requestBody = {
       model: this.model,
       messages: messages,
@@ -364,7 +376,9 @@ RESPONSE RULES:
 
     const headers = { 'Content-Type': 'application/json' };
     if (!this.isLocal) {
-      headers['Authorization'] = `Bearer ${this.apiKey}`;
+      // Use provided API key (from request header) or fall back to constructor key (.env)
+      const keyToUse = apiKey || this.apiKey;
+      headers['Authorization'] = `Bearer ${keyToUse}`;
     }
 
     // Retry with exponential backoff for network errors
@@ -497,7 +511,7 @@ RESPONSE RULES:
           }
         ];
 
-        const response = await this.queryLLM(messages);
+        const response = await this.queryLLM(messages, req.apiKeys.xai);
 
         res.json({
           response,
@@ -603,7 +617,7 @@ RESPONSE RULES:
           }
         ];
 
-        const response = await this.queryLLM(messages);
+        const response = await this.queryLLM(messages, req.apiKeys.xai);
 
         // Extract RAG context IDs for token optimization
         const ragContextIds = results.map(r => `${r.source}:${r.line_start}-${r.line_end}`);
@@ -852,7 +866,7 @@ RESPONSE RULES:
           }
         ];
 
-        const enhancedPrompt = await this.queryLLM(enhancementMessages);
+        const enhancedPrompt = await this.queryLLM(enhancementMessages, req.apiKeys.xai);
 
         console.log(chalk.green(`[ImageGen] Enhanced prompt: "${enhancedPrompt.substring(0, 80)}..."`));
 
@@ -977,7 +991,7 @@ RESPONSE RULES:
               content: `Enhance: ${prompt}\n\nContext:\n${ragContext}`
             }
           ];
-          enhancedPrompt = await this.queryLLM(enhancementMessages);
+          enhancedPrompt = await this.queryLLM(enhancementMessages, req.apiKeys.xai);
         }
 
         console.log(chalk.green(`[Z-Image-Turbo] Enhanced: "${enhancedPrompt.substring(0, 80)}..."`));

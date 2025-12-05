@@ -4,485 +4,22 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>RAG Image Expert - Chat Interface</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
 
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            padding: 20px;
-        }
-
-        .container {
-            background: white;
-            border-radius: 20px;
-            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
-            width: 100%;
-            max-width: 900px;
-            height: 90vh;
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-        }
-
-        .header {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            padding: 25px;
-            text-align: center;
-            border-radius: 20px 20px 0 0;
-        }
-
-        .header h1 {
-            font-size: 24px;
-            font-weight: 600;
-            margin-bottom: 5px;
-        }
-
-        .header p {
-            font-size: 14px;
-            opacity: 0.9;
-        }
-
-        .chat-container {
-            flex: 1;
-            overflow-y: auto;
-            padding: 20px;
-            background: #f8f9fa;
-        }
-
-        .message {
-            margin-bottom: 15px;
-            display: flex;
-            animation: fadeIn 0.3s ease-in;
-        }
-
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        .message.user {
-            justify-content: flex-end;
-        }
-
-        .message-content {
-            max-width: 70%;
-            padding: 12px 16px;
-            border-radius: 18px;
-            word-wrap: break-word;
-        }
-
-        .message.user .message-content {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-        }
-
-        .message.assistant .message-content {
-            background: white;
-            color: #333;
-            border: 1px solid #e0e0e0;
-        }
-
-        /* Markdown styling for assistant messages */
-        .message.assistant .message-content h1,
-        .message.assistant .message-content h2,
-        .message.assistant .message-content h3 {
-            margin-top: 16px;
-            margin-bottom: 8px;
-            color: #764ba2;
-        }
-
-        .message.assistant .message-content h1 { font-size: 18px; }
-        .message.assistant .message-content h2 { font-size: 16px; }
-        .message.assistant .message-content h3 { font-size: 14px; }
-
-        .message.assistant .message-content p {
-            margin: 8px 0;
-            line-height: 1.6;
-        }
-
-        .message.assistant .message-content ul,
-        .message.assistant .message-content ol {
-            margin: 8px 0;
-            padding-left: 24px;
-        }
-
-        .message.assistant .message-content li {
-            margin: 4px 0;
-            line-height: 1.5;
-        }
-
-        .message.assistant .message-content code {
-            background: #f5f5f5;
-            padding: 2px 6px;
-            border-radius: 4px;
-            font-family: 'Monaco', 'Courier New', monospace;
-            font-size: 12px;
-        }
-
-        .message.assistant .message-content pre {
-            background: #f5f5f5;
-            padding: 12px;
-            border-radius: 8px;
-            overflow-x: auto;
-            margin: 8px 0;
-        }
-
-        .message.assistant .message-content pre code {
-            background: none;
-            padding: 0;
-        }
-
-        .message.assistant .message-content strong {
-            color: #667eea;
-            font-weight: 600;
-        }
-
-        .message.assistant .message-content blockquote {
-            border-left: 3px solid #667eea;
-            margin: 8px 0;
-            padding-left: 12px;
-            color: #666;
-        }
-
-        /* Feedback UI styles */
-        .feedback-container {
-            margin-top: 12px;
-            padding-top: 12px;
-            border-top: 1px solid #f0f0f0;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            font-size: 13px;
-        }
-
-        .feedback-buttons {
-            display: flex;
-            gap: 8px;
-        }
-
-        .feedback-btn {
-            background: none;
-            border: 1px solid #e0e0e0;
-            border-radius: 6px;
-            padding: 6px 12px;
-            cursor: pointer;
-            font-size: 16px;
-            transition: all 0.2s;
-        }
-
-        .feedback-btn:hover {
-            background: #f5f5f5;
-            transform: scale(1.1);
-        }
-
-        .feedback-btn.active {
-            background: #667eea;
-            border-color: #667eea;
-            color: white;
-        }
-
-        .feedback-btn.thumbs-up.active {
-            background: #4ade80;
-            border-color: #4ade80;
-        }
-
-        .feedback-btn.thumbs-down.active {
-            background: #ef4444;
-            border-color: #ef4444;
-        }
-
-        .star-rating {
-            display: flex;
-            gap: 4px;
-        }
-
-        .star {
-            cursor: pointer;
-            font-size: 18px;
-            color: #ddd;
-            transition: color 0.2s;
-        }
-
-        .star:hover,
-        .star.active {
-            color: #fbbf24;
-        }
-
-        .feedback-expand {
-            margin-left: auto;
-            background: none;
-            border: none;
-            color: #667eea;
-            cursor: pointer;
-            font-size: 12px;
-            text-decoration: underline;
-        }
-
-        .feedback-details {
-            margin-top: 12px;
-            display: none;
-            flex-direction: column;
-            gap: 8px;
-        }
-
-        .feedback-details.show {
-            display: flex;
-        }
-
-        .feedback-details textarea {
-            padding: 8px;
-            border: 1px solid #e0e0e0;
-            border-radius: 6px;
-            font-size: 13px;
-            resize: vertical;
-            font-family: inherit;
-        }
-
-        .feedback-details button {
-            align-self: flex-end;
-            background: #667eea;
-            color: white;
-            border: none;
-            padding: 6px 16px;
-            border-radius: 6px;
-            cursor: pointer;
-            font-size: 13px;
-        }
-
-        .feedback-details button:hover {
-            background: #5568d3;
-        }
-
-        .context-info {
-            font-size: 11px;
-            color: #666;
-            margin-top: 8px;
-            padding: 8px;
-            background: #f0f0f0;
-            border-radius: 8px;
-        }
-
-        .context-info strong {
-            color: #764ba2;
-        }
-
-        .input-container {
-            display: flex;
-            padding: 20px;
-            background: white;
-            border-top: 1px solid #e0e0e0;
-        }
-
-        #messageInput {
-            flex: 1;
-            padding: 12px 16px;
-            border: 2px solid #e0e0e0;
-            border-radius: 25px;
-            font-size: 14px;
-            outline: none;
-            transition: border-color 0.3s;
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
-            resize: none;
-            overflow-y: auto;
-            min-height: 44px;
-            max-height: 150px;
-            line-height: 1.5;
-        }
-
-        #messageInput:focus {
-            border-color: #667eea;
-        }
-
-        #sendButton {
-            margin-left: 10px;
-            padding: 12px 24px;
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            border: none;
-            border-radius: 25px;
-            cursor: pointer;
-            font-size: 14px;
-            font-weight: 600;
-            transition: transform 0.2s, box-shadow 0.2s;
-        }
-
-        #sendButton:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
-        }
-
-        #sendButton:active {
-            transform: translateY(0);
-        }
-
-        #sendButton:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-            transform: none;
-        }
-
-        .loading {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            color: #666;
-        }
-
-        .loading-dots {
-            display: flex;
-            gap: 4px;
-        }
-
-        .loading-dots span {
-            width: 8px;
-            height: 8px;
-            background: #667eea;
-            border-radius: 50%;
-            animation: bounce 1.4s infinite ease-in-out;
-        }
-
-        .loading-dots span:nth-child(1) { animation-delay: -0.32s; }
-        .loading-dots span:nth-child(2) { animation-delay: -0.16s; }
-
-        @keyframes bounce {
-            0%, 80%, 100% { transform: scale(0); }
-            40% { transform: scale(1); }
-        }
-
-        .error {
-            background: #fee;
-            color: #c33;
-            padding: 12px;
-            border-radius: 8px;
-            margin: 10px 0;
-            border-left: 4px solid #c33;
-        }
-
-        .welcome {
-            text-align: center;
-            padding: 40px 20px;
-            color: #666;
-        }
-
-        .welcome h2 {
-            color: #764ba2;
-            margin-bottom: 15px;
-        }
-
-        .welcome-examples {
-            margin-top: 20px;
-            text-align: left;
-            max-width: 500px;
-            margin-left: auto;
-            margin-right: auto;
-        }
-
-        .welcome-examples h3 {
-            font-size: 14px;
-            color: #764ba2;
-            margin-bottom: 10px;
-        }
-
-        .example-query {
-            background: white;
-            padding: 10px 15px;
-            margin: 8px 0;
-            border-radius: 10px;
-            cursor: pointer;
-            transition: transform 0.2s, box-shadow 0.2s;
-            border: 1px solid #e0e0e0;
-        }
-
-        .example-query:hover {
-            transform: translateX(5px);
-            box-shadow: 0 2px 8px rgba(102, 126, 234, 0.2);
-        }
-
-        /* Image upload styles */
-        .image-preview-container {
-            display: flex;
-            gap: 8px;
-            padding: 10px;
-            background: #f8f9fa;
-            border-radius: 10px;
-            margin-bottom: 10px;
-            flex-wrap: wrap;
-        }
-
-        .image-preview {
-            position: relative;
-            width: 80px;
-            height: 80px;
-            border-radius: 8px;
-            overflow: hidden;
-            border: 2px solid #e0e0e0;
-        }
-
-        .image-preview img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-        }
-
-        .image-preview-remove {
-            position: absolute;
-            top: 4px;
-            right: 4px;
-            background: rgba(255, 0, 0, 0.8);
-            color: white;
-            border: none;
-            border-radius: 50%;
-            width: 20px;
-            height: 20px;
-            cursor: pointer;
-            font-size: 12px;
-            line-height: 20px;
-            padding: 0;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .image-preview-remove:hover {
-            background: rgba(255, 0, 0, 1);
-        }
-
-        #imageUploadButton {
-            background: none;
-            border: none;
-            cursor: pointer;
-            font-size: 20px;
-            padding: 8px;
-            color: #667eea;
-            transition: transform 0.2s;
-        }
-
-        #imageUploadButton:hover {
-            transform: scale(1.1);
-        }
-
-        .input-wrapper {
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-        }
-    </style>
+    <!-- External CSS -->
+    <link rel="stylesheet" href="/css/base.css">
+    <link rel="stylesheet" href="/css/components.css">
+    <link rel="stylesheet" href="/css/layout.css">
 </head>
 <body>
     <div class="container">
         <div class="header">
             <h1>RAG Image Expert</h1>
             <p>AI-powered assistant for photorealistic prompts, LoRA training & Instagram authenticity</p>
+            <div class="header-actions">
+                <button class="settings-btn" id="settingsButton" title="Settings" aria-label="Open settings">
+                    ⚙️
+                </button>
+            </div>
         </div>
 
         <div class="chat-container" id="chatContainer">
@@ -492,13 +29,13 @@
 
                 <div class="welcome-examples">
                     <h3>Try asking:</h3>
-                    <div class="example-query" onclick="sendExample(this)">
+                    <div class="example-query" data-query="How do I create realistic Instagram selfies?">
                         How do I create realistic Instagram selfies?
                     </div>
-                    <div class="example-query" onclick="sendExample(this)">
+                    <div class="example-query" data-query="What are the best LoRA training parameters?">
                         What are the best LoRA training parameters?
                     </div>
-                    <div class="example-query" onclick="sendExample(this)">
+                    <div class="example-query" data-query="How to add imperfections for photorealistic images?">
                         How to add imperfections for photorealistic images?
                     </div>
                 </div>
@@ -506,8 +43,8 @@
         </div>
 
         <div class="input-container">
-            <input type="file" id="imageFileInput" accept="image/*" style="display: none;" onchange="handleImageUpload(event)">
-            <button id="imageUploadButton" onclick="document.getElementById('imageFileInput').click()" title="Upload image">
+            <input type="file" id="imageFileInput" accept="image/*" style="display: none;">
+            <button id="imageUploadButton" title="Upload image">
                 📎
             </button>
             <div class="input-wrapper">
@@ -515,26 +52,48 @@
                 <textarea
                     id="messageInput"
                     placeholder="Type your message or paste an image (Ctrl+V)... Press Shift+Enter for new line"
-                    onkeydown="handleKeyPress(event)"
-                    onpaste="handlePaste(event)"
-                    oninput="autoResize(this)"
                     rows="1"
                 ></textarea>
             </div>
-            <button id="sendButton" onclick="sendMessage()">Send</button>
+            <button id="sendButton">Send</button>
         </div>
     </div>
 
+    <!-- External libraries -->
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-    <script>
+
+    <!-- Application modules -->
+    <script type="module">
+        // Import all necessary modules
+        import { store } from '/js/state/store.js';
+        import { apiKeyManager } from '/js/state/api-keys.js';
+        import { API_CONFIG } from '/js/config.js';
+
+        // Import Web Components
+        import '/js/components/settings/settings-modal.js';
+        import '/js/components/settings/api-key-input.js';
+        import '/js/components/settings/service-status.js';
+
+        // Application state
         let sessionId = 'session-' + Date.now();
         let isFirstMessage = true;
         let attachedImages = [];
+        let feedbackData = {};
 
+        // Settings button event listener
+        document.getElementById('settingsButton').addEventListener('click', () => {
+            // Open settings modal
+            store.setState('ui.settingsOpen', true);
+
+            // Create and append modal
+            const modal = document.createElement('settings-modal');
+            document.body.appendChild(modal);
+        });
+
+        // Message handling functions (from original index.html)
         function addMessage(content, isUser, context = null, images = null, userQuery = null) {
             const chatContainer = document.getElementById('chatContainer');
 
-            // Remove welcome message on first real message
             if (isFirstMessage && isUser) {
                 const welcome = chatContainer.querySelector('.welcome');
                 if (welcome) welcome.remove();
@@ -547,9 +106,7 @@
             const contentDiv = document.createElement('div');
             contentDiv.className = 'message-content';
 
-            // Render markdown for assistant messages, plain text for user
             if (isUser) {
-                // Show images if attached
                 if (images && images.length > 0) {
                     const imageContainer = document.createElement('div');
                     imageContainer.className = 'message-images';
@@ -566,7 +123,6 @@
                     contentDiv.appendChild(imageContainer);
                 }
 
-                // Add text content
                 const textDiv = document.createElement('div');
                 textDiv.textContent = content;
                 contentDiv.appendChild(textDiv);
@@ -576,7 +132,6 @@
 
             messageDiv.appendChild(contentDiv);
 
-            // Add context info for assistant messages
             if (!isUser && context && context.length > 0) {
                 const contextDiv = document.createElement('div');
                 contextDiv.className = 'context-info';
@@ -584,11 +139,9 @@
                 contentDiv.appendChild(contextDiv);
             }
 
-            // Add feedback UI for assistant messages
             if (!isUser) {
                 const feedbackId = 'feedback-' + Date.now();
 
-                // Store message data for feedback submission
                 feedbackData[feedbackId] = {
                     queryText: userQuery || null,
                     responseText: content || null,
@@ -598,23 +151,23 @@
                 const feedbackHTML = `
                     <div class="feedback-container" id="${feedbackId}">
                         <div class="feedback-buttons">
-                            <button class="feedback-btn thumbs-up" onclick="toggleThumb('${feedbackId}', 'up')" title="Good response">👍</button>
-                            <button class="feedback-btn thumbs-down" onclick="toggleThumb('${feedbackId}', 'down')" title="Bad response">👎</button>
+                            <button class="feedback-btn thumbs-up" onclick="window.toggleThumb('${feedbackId}', 'up')" title="Good response">👍</button>
+                            <button class="feedback-btn thumbs-down" onclick="window.toggleThumb('${feedbackId}', 'down')" title="Bad response">👎</button>
                         </div>
                         <div class="star-rating" id="${feedbackId}-stars">
-                            ${[1,2,3,4,5,6,7].map(i => `<span class="star" onclick="setRating('${feedbackId}', ${i})">★</span>`).join('')}
+                            ${[1,2,3,4,5,6,7].map(i => `<span class="star" onclick="window.setRating('${feedbackId}', ${i})">★</span>`).join('')}
                         </div>
-                        <button class="feedback-expand" onclick="toggleFeedbackDetails('${feedbackId}')">Add details</button>
+                        <button class="feedback-expand" onclick="window.toggleFeedbackDetails('${feedbackId}')">Add details</button>
                     </div>
                     <div class="feedback-details" id="${feedbackId}-details">
                         <textarea placeholder="What should be fixed? (optional)" rows="3" id="${feedbackId}-notes"></textarea>
-                        <input type="file" id="${feedbackId}-image" accept="image/*" style="display:none;" onchange="handleFeedbackImage('${feedbackId}', event)">
+                        <input type="file" id="${feedbackId}-image" accept="image/*" style="display:none;" onchange="window.handleFeedbackImage('${feedbackId}', event)">
                         <button onclick="document.getElementById('${feedbackId}-image').click()" style="align-self: flex-start; background: #764ba2;">📷 Add result image</button>
                         <div id="${feedbackId}-image-preview" style="display:none; margin: 8px 0;">
                             <img style="max-width: 200px; border-radius: 8px;" id="${feedbackId}-img">
-                            <button onclick="removeFeedbackImage('${feedbackId}')" style="background: #ef4444; margin-left: 8px;">Remove</button>
+                            <button onclick="window.removeFeedbackImage('${feedbackId}')" style="background: #ef4444; margin-left: 8px;">Remove</button>
                         </div>
-                        <button onclick="submitFeedback('${feedbackId}')">Submit Feedback</button>
+                        <button onclick="window.submitFeedback('${feedbackId}')">Submit Feedback</button>
                     </div>
                 `;
                 contentDiv.insertAdjacentHTML('beforeend', feedbackHTML);
@@ -664,41 +217,35 @@
 
             if (!message && attachedImages.length === 0) return;
 
-            // Disable input
             input.disabled = true;
             sendButton.disabled = true;
 
-            // Save images for display
             const imagesToDisplay = [...attachedImages];
 
-            // Add user message with images
             addMessage(message || 'Please analyze this image', true, null, imagesToDisplay);
             input.value = '';
 
-            // Prepare request body
             const requestBody = {
                 sessionId: sessionId,
                 message: message || 'Please analyze this image',
                 topK: 5
             };
 
-            // Add images if attached
             if (attachedImages.length > 0) {
                 requestBody.images = attachedImages.map(img => img.data);
             }
 
-            // Clear attached images and preview
             attachedImages = [];
             updateImagePreview();
 
-            // Show loading
             showLoading();
 
             try {
-                const response = await fetch('/conversation', {
+                const response = await fetch(API_CONFIG.ENDPOINTS.CONVERSATION, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
+                        ...apiKeyManager.getHeaders()
                     },
                     body: JSON.stringify(requestBody)
                 });
@@ -716,7 +263,6 @@
                 hideLoading();
                 showError(error.message);
             } finally {
-                // Re-enable input
                 input.disabled = false;
                 sendButton.disabled = false;
                 input.focus();
@@ -724,15 +270,12 @@
         }
 
         function handleKeyPress(event) {
-            // Enter without Shift = send message
             if (event.key === 'Enter' && !event.shiftKey) {
                 event.preventDefault();
                 sendMessage();
             }
-            // Shift+Enter = new line (default textarea behavior)
         }
 
-        // Auto-resize textarea as user types
         function autoResize(textarea) {
             textarea.style.height = 'auto';
             textarea.style.height = Math.min(textarea.scrollHeight, 150) + 'px';
@@ -740,12 +283,11 @@
 
         function sendExample(element) {
             const input = document.getElementById('messageInput');
-            input.value = element.textContent.trim();
+            input.value = element.getAttribute('data-query');
             input.focus();
             sendMessage();
         }
 
-        // Handle paste event for images
         function handlePaste(event) {
             const items = event.clipboardData?.items;
             if (!items) return;
@@ -761,17 +303,14 @@
             }
         }
 
-        // Handle file upload
         function handleImageUpload(event) {
             const file = event.target.files[0];
             if (file && file.type.startsWith('image/')) {
                 addImageToPreview(file);
             }
-            // Reset file input
             event.target.value = '';
         }
 
-        // Add image to preview
         function addImageToPreview(file) {
             const reader = new FileReader();
             reader.onload = function(e) {
@@ -785,7 +324,6 @@
             reader.readAsDataURL(file);
         }
 
-        // Update image preview display
         function updateImagePreview() {
             const container = document.getElementById('imagePreviewContainer');
 
@@ -800,21 +338,18 @@
             container.innerHTML = attachedImages.map((img, index) => `
                 <div class="image-preview">
                     <img src="${img.data}" alt="${img.name}">
-                    <button class="image-preview-remove" onclick="removeImage(${index})">×</button>
+                    <button class="image-preview-remove" onclick="window.removeImage(${index})">×</button>
                 </div>
             `).join('');
         }
 
-        // Remove image from preview
-        function removeImage(index) {
+        window.removeImage = function(index) {
             attachedImages.splice(index, 1);
             updateImagePreview();
-        }
+        };
 
         // Feedback functions
-        let feedbackData = {};
-
-        function toggleThumb(feedbackId, direction) {
+        window.toggleThumb = function(feedbackId, direction) {
             const container = document.getElementById(feedbackId);
             const upBtn = container.querySelector('.thumbs-up');
             const downBtn = container.querySelector('.thumbs-down');
@@ -828,9 +363,9 @@
                 upBtn.classList.remove('active');
                 feedbackData[feedbackId] = {...(feedbackData[feedbackId] || {}), thumbs: downBtn.classList.contains('active') ? 'down' : null};
             }
-        }
+        };
 
-        function setRating(feedbackId, rating) {
+        window.setRating = function(feedbackId, rating) {
             const stars = document.querySelectorAll(`#${feedbackId}-stars .star`);
             stars.forEach((star, i) => {
                 if (i < rating) {
@@ -840,14 +375,14 @@
                 }
             });
             feedbackData[feedbackId] = {...(feedbackData[feedbackId] || {}), rating};
-        }
+        };
 
-        function toggleFeedbackDetails(feedbackId) {
+        window.toggleFeedbackDetails = function(feedbackId) {
             const details = document.getElementById(`${feedbackId}-details`);
             details.classList.toggle('show');
-        }
+        };
 
-        function handleFeedbackImage(feedbackId, event) {
+        window.handleFeedbackImage = function(feedbackId, event) {
             const file = event.target.files[0];
             if (file && file.type.startsWith('image/')) {
                 const reader = new FileReader();
@@ -858,15 +393,15 @@
                 };
                 reader.readAsDataURL(file);
             }
-        }
+        };
 
-        function removeFeedbackImage(feedbackId) {
+        window.removeFeedbackImage = function(feedbackId) {
             delete feedbackData[feedbackId]?.resultImage;
             document.getElementById(`${feedbackId}-image-preview`).style.display = 'none';
             document.getElementById(`${feedbackId}-image`).value = '';
-        }
+        };
 
-        async function submitFeedback(feedbackId) {
+        window.submitFeedback = async function(feedbackId) {
             const notes = document.getElementById(`${feedbackId}-notes`).value;
             const data = feedbackData[feedbackId] || {};
 
@@ -878,9 +413,12 @@
             }
 
             try {
-                const response = await fetch('/feedback', {
+                const response = await fetch(API_CONFIG.ENDPOINTS.FEEDBACK, {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...apiKeyManager.getHeaders()
+                    },
                     body: JSON.stringify({
                         feedbackId,
                         sessionId,
@@ -890,7 +428,6 @@
                 });
 
                 if (response.ok) {
-                    // Show success
                     const container = document.getElementById(feedbackId);
                     container.innerHTML = '<span style="color: #4ade80;">✓ Thanks for your feedback!</span>';
                 } else {
@@ -899,7 +436,22 @@
             } catch (error) {
                 alert('Failed to submit feedback: ' + error.message);
             }
-        }
+        };
+
+        // Event listeners
+        document.getElementById('messageInput').addEventListener('keydown', handleKeyPress);
+        document.getElementById('messageInput').addEventListener('paste', handlePaste);
+        document.getElementById('messageInput').addEventListener('input', (e) => autoResize(e.target));
+        document.getElementById('sendButton').addEventListener('click', sendMessage);
+        document.getElementById('imageUploadButton').addEventListener('click', () => {
+            document.getElementById('imageFileInput').click();
+        });
+        document.getElementById('imageFileInput').addEventListener('change', handleImageUpload);
+
+        // Example queries
+        document.querySelectorAll('.example-query').forEach(el => {
+            el.addEventListener('click', () => sendExample(el));
+        });
 
         // Focus input on load
         document.getElementById('messageInput').focus();
