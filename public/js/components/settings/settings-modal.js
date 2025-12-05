@@ -259,19 +259,25 @@ class SettingsModal extends HTMLElement {
 
             // Update store
             store.setState('services', {
-                imageGen: data.fal?.enabled || data.replicate?.enabled || false,
-                imageToImage: !!data.huggingface,
+                imageGen: data.imageGeneration?.enabled || false,
+                imageToImage: data.imageToImage?.enabled || false,
                 memory: data.memory?.enabled || false,
                 sessions: data.sessions?.enabled || false,
                 rag: data.rag?.enabled || false
             });
 
             // Render service status
+            const imageGenProvider = data.imageGeneration?.provider || 'None';
+            const imageGenEnabled = data.imageGeneration?.enabled || false;
+            const imageToImageEnabled = data.imageToImage?.enabled || false;
+            const imageToImageProvider = data.imageToImage?.provider || 'None';
+
             container.innerHTML = `
                 <service-status name="RAG Search" enabled="${data.rag?.enabled || false}"></service-status>
-                <service-status name="Image Generation" enabled="${data.fal?.enabled || data.replicate?.enabled || false}" details="${data.fal?.enabled ? 'Fal.ai' : data.replicate?.enabled ? 'Replicate' : 'None'}"></service-status>
-                <service-status name="Image-to-Image" enabled="${!!data.huggingface}" details="Z-Image-Turbo"></service-status>
+                <service-status name="Image Generation" enabled="${imageGenEnabled}" details="${imageGenProvider === 'fal' ? 'Fal.ai' : imageGenProvider === 'replicate' ? 'Replicate' : imageGenProvider}"></service-status>
+                <service-status name="Image-to-Image" enabled="${imageToImageEnabled}" details="${imageToImageProvider === 'huggingface' ? 'HuggingFace' : imageToImageProvider}"></service-status>
                 <service-status name="Memory Bank" enabled="${data.memory?.enabled || false}"></service-status>
+                <service-status name="Context7 Docs" enabled="${data.context7?.enabled || false}"></service-status>
                 <service-status name="Session Persistence" enabled="${data.sessions?.enabled || false}"></service-status>
             `;
 
