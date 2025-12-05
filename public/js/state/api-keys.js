@@ -123,6 +123,7 @@ class APIKeyManager {
      * Test API key connection
      * @param {string} provider - Provider name
      * @param {string} key - API key to test (optional, uses stored key if not provided)
+     *                       Pass null explicitly to test with server-side .env key
      * @returns {Promise<{valid: boolean, error: string|null}>}
      */
     async testConnection(provider, key = null) {
@@ -132,21 +133,30 @@ class APIKeyManager {
             return { valid: false, error: 'Unknown provider' };
         }
 
-        const apiKey = key || this.getKey(provider);
+        // If key is explicitly null (not undefined), test with server-side .env
+        const useEnvKey = key === null && arguments.length > 1;
+        const apiKey = useEnvKey ? null : (key || this.getKey(provider));
 
-        if (!apiKey) {
+        // Only fail if not using .env and no key provided
+        if (!apiKey && !useEnvKey) {
             return { valid: false, error: 'No API key provided' };
         }
 
         try {
             // For XAI, test with a simple conversation request
             if (provider === 'xai') {
+                const headers = {
+                    'Content-Type': 'application/json'
+                };
+
+                // Only add API key header if we have one (not testing .env)
+                if (apiKey) {
+                    headers[providerConfig.headerKey] = apiKey;
+                }
+
                 const response = await fetch(`${API_CONFIG.BASE_URL}${API_CONFIG.ENDPOINTS.CONVERSATION}`, {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        [providerConfig.headerKey]: apiKey
-                    },
+                    headers,
                     body: JSON.stringify({
                         sessionId: 'test-' + Date.now(),
                         message: 'test',
@@ -166,10 +176,15 @@ class APIKeyManager {
             }
 
             // For other providers, check service status
+            const headers = {};
+
+            // Only add API key header if we have one (not testing .env)
+            if (apiKey) {
+                headers[providerConfig.headerKey] = apiKey;
+            }
+
             const response = await fetch(`${API_CONFIG.BASE_URL}${API_CONFIG.ENDPOINTS.SERVICES_STATUS}`, {
-                headers: {
-                    [providerConfig.headerKey]: apiKey
-                },
+                headers,
                 signal: AbortSignal.timeout(5000) // 5 second timeout
             });
 

@@ -135,6 +135,34 @@ class APIKeyInput extends HTMLElement {
 
         const key = input.value.trim();
 
+        // If no key in input, check if we should test .env key
+        if (!key && this.currentStatus === 'env-configured') {
+            // Test using server-side .env key
+            if (testBtn) {
+                testBtn.disabled = true;
+                testBtn.textContent = '...';
+            }
+            this.updateStatus('testing', null);
+
+            try {
+                const result = await apiKeyManager.testConnection(this.providerName, null);
+
+                if (result.valid) {
+                    this.updateStatus('connected', null);
+                } else {
+                    this.updateStatus('error', result.error);
+                }
+            } catch (error) {
+                this.updateStatus('error', error.message);
+            } finally {
+                if (testBtn) {
+                    testBtn.disabled = false;
+                    testBtn.textContent = 'Test';
+                }
+            }
+            return;
+        }
+
         if (!key) {
             this.updateStatus('error', 'No API key provided');
             return;
