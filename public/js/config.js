@@ -10,6 +10,7 @@ export const API_CONFIG = {
         FEEDBACK_STATS: '/feedback/stats',
         SESSIONS: '/sessions',
         SERVICES_STATUS: '/services/status',
+        API_KEYS_ENV: '/api-keys/env',
         GENERATE_IMAGE: '/generate-image',
         GENERATE_IMAGE_MODELS: '/generate-image/models',
         ENHANCE_IMAGE: '/enhance-image',

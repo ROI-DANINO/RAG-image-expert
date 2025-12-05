@@ -15,14 +15,14 @@ class APIKeyInput extends HTMLElement {
         this.currentStatus = 'not-set';
     }
 
-    connectedCallback() {
+    async connectedCallback() {
         this.providerName = this.getAttribute('name') || '';
         this.label = this.getAttribute('label') || this.providerName;
         this.required = this.getAttribute('required') === 'true';
 
         this.render();
         this.attachEventListeners();
-        this.loadCurrentKey();
+        await this.loadCurrentKey();
     }
 
     render() {
@@ -89,18 +89,42 @@ class APIKeyInput extends HTMLElement {
         });
     }
 
-    loadCurrentKey() {
+    async loadCurrentKey() {
         const input = this.querySelector('.key-input');
-        if (input) {
-            const currentKey = apiKeyManager.getKey(this.providerName);
-            if (currentKey) {
-                input.value = currentKey;
-                this.currentStatus = 'unknown';
-            } else {
-                this.currentStatus = 'not-set';
-            }
+        if (!input) return;
+
+        // First, check localStorage
+        const localKey = apiKeyManager.getKey(this.providerName);
+        if (localKey) {
+            input.value = localKey;
+            this.currentStatus = 'unknown';
             this.updateStatusDisplay();
+            return;
         }
+
+        // If no localStorage key, check if there's a .env key
+        try {
+            const response = await fetch('/api-keys/env');
+            if (response.ok) {
+                const envKeys = await response.json();
+                const maskedKey = envKeys[this.providerName];
+
+                if (maskedKey) {
+                    // Show masked .env key as placeholder
+                    input.placeholder = `From .env: ${maskedKey}`;
+                    input.title = 'API key is configured in .env file. You can override it here.';
+                    this.currentStatus = 'env-configured';
+                    this.updateStatusDisplay();
+                    return;
+                }
+            }
+        } catch (error) {
+            console.error('Failed to load .env keys:', error);
+        }
+
+        // No key found anywhere
+        this.currentStatus = 'not-set';
+        this.updateStatusDisplay();
     }
 
     async testConnection() {
@@ -165,6 +189,8 @@ class APIKeyInput extends HTMLElement {
         switch (this.currentStatus) {
             case 'not-set':
                 return '⚪ Not set';
+            case 'env-configured':
+                return '🟡 Configured in .env';
             case 'unknown':
                 return '⚪ Not tested';
             case 'testing':

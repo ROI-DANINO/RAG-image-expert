@@ -1107,6 +1107,22 @@ RESPONSE RULES:
         }
       });
     });
+
+    // Get masked .env API keys (for UI display)
+    app.get('/api-keys/env', (req, res) => {
+      const maskKey = (key) => {
+        if (!key) return null;
+        if (key.length <= 8) return '***' + key.slice(-4);
+        return key.slice(0, 4) + '...' + key.slice(-4);
+      };
+
+      res.json({
+        xai: maskKey(process.env.XAI_API_KEY || process.env.AI_API_KEY),
+        fal: maskKey(process.env.FAL_API_KEY),
+        replicate: maskKey(process.env.REPLICATE_API_TOKEN),
+        huggingface: maskKey(process.env.HUGGINGFACE_API_KEY)
+      });
+    });
   }
 
   start() {
