@@ -30,6 +30,7 @@ export class FalService {
 
     // Configurable models - easy to change in v1.0
     this.models = {
+      'nano-banana-pro': 'fal-ai/nano-banana-pro',
       'flux-schnell': 'fal-ai/flux/schnell',
       'flux-dev': 'fal-ai/flux/dev',
       'flux-pro': 'fal-ai/flux-pro',
@@ -38,7 +39,7 @@ export class FalService {
       'sdxl': 'fal-ai/fast-sdxl'
     };
 
-    this.defaultModel = 'flux-schnell';
+    this.defaultModel = 'nano-banana-pro';
 
     console.log('[FalService] Initialized with models:', Object.keys(this.models));
   }

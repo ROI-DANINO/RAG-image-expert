@@ -177,18 +177,31 @@ class APIKeyManager {
                 const data = await response.json();
 
                 // Check if the specific service is enabled
-                if (provider === 'fal' || provider === 'replicate') {
-                    const isEnabled = data.replicate?.enabled || data.fal?.enabled;
+                if (provider === 'fal') {
+                    const isEnabled = data.imageGeneration?.enabled && data.imageGeneration?.provider === 'fal';
                     if (isEnabled) {
                         return { valid: true, error: null };
                     } else {
-                        return { valid: false, error: 'Service not enabled on server' };
+                        return { valid: false, error: 'Fal service not enabled on server' };
+                    }
+                }
+
+                if (provider === 'replicate') {
+                    const isEnabled = data.imageGeneration?.enabled && data.imageGeneration?.provider === 'replicate';
+                    if (isEnabled) {
+                        return { valid: true, error: null };
+                    } else {
+                        return { valid: false, error: 'Replicate service not enabled on server' };
                     }
                 }
 
                 if (provider === 'huggingface') {
-                    // HuggingFace doesn't have a direct status check, assume valid if response is OK
-                    return { valid: true, error: null };
+                    const isEnabled = data.imageToImage?.enabled;
+                    if (isEnabled) {
+                        return { valid: true, error: null };
+                    } else {
+                        return { valid: false, error: 'HuggingFace service not enabled on server' };
+                    }
                 }
 
                 return { valid: true, error: null };

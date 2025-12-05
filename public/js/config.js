@@ -64,6 +64,8 @@ export const UI_CONFIG = {
 
 export const IMAGE_GEN_DEFAULTS = {
     MODELS: [
+        { id: 'nano-banana-pro', name: 'Nano Banana Pro (Default)', provider: 'fal' },
+        { id: 'z-image-turbo', name: 'Z-Image Turbo (Ultra Fast)', provider: 'huggingface' },
         { id: 'flux-schnell', name: 'Flux Schnell (Fast)', provider: 'fal' },
         { id: 'flux-dev', name: 'Flux Dev (High Quality)', provider: 'fal' },
         { id: 'flux-pro', name: 'Flux Pro (Ultra)', provider: 'fal' }
@@ -76,7 +78,7 @@ export const IMAGE_GEN_DEFAULTS = {
         { id: 'landscape_4_3', label: 'Landscape (4:3)', width: 1024, height: 768 }
     ],
     DEFAULT_SETTINGS: {
-        model: 'flux-schnell',
+        model: 'nano-banana-pro',
         aspect_ratio: 'square_hd',
         num_images: 1,
         safety_tolerance: '2', // 1 (strict) to 5 (permissive)
