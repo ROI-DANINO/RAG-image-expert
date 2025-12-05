@@ -1,0 +1,205 @@
+/**
+ * Chat Container Component
+ * Orchestrates the chat interface, manages message history and API interactions
+ */
+
+import { apiService } from '../../services/api.js';
+import { store } from '../../state/store.js';
+import './chat-message.js';
+import './chat-input.js';
+import './feedback-widget.js';
+
+class ChatContainer extends HTMLElement {
+    constructor() {
+        super();
+        this.sessionId = 'session-' + Date.now();
+        this.isFirstMessage = true;
+    }
+
+    connectedCallback() {
+        this.render();
+        this.attachEventListeners();
+        this.welcome();
+    }
+
+    render() {
+        this.innerHTML = `
+            <div class="chat-messages" id="chatMessages">
+                <!-- Messages will appear here -->
+            </div>
+            
+            <chat-input id="mainInput"></chat-input>
+        `;
+    }
+
+    welcome() {
+        const messages = this.querySelector('#chatMessages');
+        const welcomeDiv = document.createElement('div');
+        welcomeDiv.className = 'welcome';
+        welcomeDiv.innerHTML = `
+            <h2>Welcome! How can I help you today?</h2>
+            <p>Ask me about AI image generation, LoRA training, or Instagram-style prompts.</p>
+
+            <div class="welcome-examples">
+                <h3>Try asking:</h3>
+                <div class="example-query" data-query="How do I create realistic Instagram selfies?">
+                    How do I create realistic Instagram selfies?
+                </div>
+                <div class="example-query" data-query="What are the best LoRA training parameters?">
+                    What are the best LoRA training parameters?
+                </div>
+                <div class="example-query" data-query="How to add imperfections for photorealistic images?">
+                    How to add imperfections for photorealistic images?
+                </div>
+            </div>
+        `;
+        messages.appendChild(welcomeDiv);
+
+        // Add listeners for examples
+        welcomeDiv.querySelectorAll('.example-query').forEach(el => {
+            el.addEventListener('click', () => {
+                const input = this.querySelector('chat-input');
+                input.setInput(el.getAttribute('data-query'));
+                input.sendMessage();
+            });
+        });
+    }
+
+    attachEventListeners() {
+        const input = this.querySelector('chat-input');
+        input.addEventListener('message-sent', (e) => this.handleMessageSent(e.detail));
+    }
+
+    async handleMessageSent({ message, images }) {
+        if (this.isFirstMessage) {
+            const welcome = this.querySelector('.welcome');
+            if (welcome) welcome.remove();
+            this.isFirstMessage = false;
+        }
+
+        const messagesContainer = this.querySelector('#chatMessages');
+        const input = this.querySelector('chat-input');
+
+        // 1. Render User Message
+        this.addMessage(message, true, images);
+
+        // 2. Lock Input
+        input.setDisabled(true);
+
+        // 3. Show Loading
+        const loadingId = this.showLoading();
+
+        try {
+            // 4. API Call
+            const data = await apiService.sendMessage({
+                sessionId: this.sessionId,
+                message: message || 'Please analyze this image',
+                images: images.map(img => img.data),
+                topK: 5
+            });
+
+            // 5. Remove Loading
+            this.removeLoading(loadingId);
+
+            // 6. Render Assistant Response
+            this.addMessage(data.response, false, null, data.context, message);
+
+        } catch (error) {
+            this.removeLoading(loadingId);
+            this.showError(error.message);
+        } finally {
+            // 7. Unlock Input
+            input.setDisabled(false);
+        }
+    }
+
+    addMessage(content, isUser, images = null, context = null, userQuery = null) {
+        const container = this.querySelector('#chatMessages');
+        const messageEl = document.createElement('chat-message');
+        
+        messageEl.setAttribute('role', isUser ? 'user' : 'assistant');
+        messageEl.setAttribute('content', content);
+        
+        if (images) {
+            messageEl.setAttribute('images', JSON.stringify(images));
+        }
+        
+        if (context) {
+            messageEl.setAttribute('context', JSON.stringify(context));
+        }
+
+        // Add feedback widget for assistant messages
+        if (!isUser) {
+            const feedbackId = 'feedback-' + Date.now();
+            const feedbackWidget = document.createElement('feedback-widget');
+            feedbackWidget.setAttribute('slot', 'feedback'); // Use slot if we used Shadow DOM, but here we just append
+            feedbackWidget.setAttribute('feedback-id', feedbackId);
+            feedbackWidget.setAttribute('session-id', this.sessionId);
+            
+            if (userQuery) feedbackWidget.setAttribute('query-text', userQuery);
+            feedbackWidget.setAttribute('response-text', content);
+            if (context) feedbackWidget.setAttribute('rag-context', JSON.stringify(context));
+
+            // Append directly to the message element (since we're not using shadow DOM slot in render yet)
+            // Ideally, chat-message should handle the slot. 
+            // Let's look at chat-message render: <slot name="feedback"></slot>
+            // Since we are not using Shadow DOM on chat-message (just innerHTML), 
+            // the <slot> won't work as expected in light DOM.
+            // We should append it manually to the message content.
+            
+            // Wait for render to finish
+            setTimeout(() => {
+                const contentDiv = messageEl.querySelector('.message-content');
+                if (contentDiv) contentDiv.appendChild(feedbackWidget);
+            }, 0);
+        }
+
+        container.appendChild(messageEl);
+        this.scrollToBottom();
+    }
+
+    showLoading() {
+        const container = this.querySelector('#chatMessages');
+        const loadingDiv = document.createElement('div');
+        loadingDiv.className = 'message assistant loading-message';
+        loadingDiv.innerHTML = `
+            <div class="message-content loading">
+                <span>Thinking</span>
+                <div class="loading-dots">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </div>
+            </div>
+        `;
+        container.appendChild(loadingDiv);
+        this.scrollToBottom();
+        return loadingDiv;
+    }
+
+    removeLoading(loadingElement) {
+        if (loadingElement) loadingElement.remove();
+    }
+
+    showError(message) {
+        const container = this.querySelector('#chatMessages');
+        const errorDiv = document.createElement('div');
+        errorDiv.className = 'error';
+        errorDiv.textContent = `Error: ${message}`;
+        container.appendChild(errorDiv);
+        this.scrollToBottom();
+    }
+
+    scrollToBottom() {
+        const container = this.querySelector('#chatMessages');
+        // Use setTimeout to ensure DOM update is complete
+        setTimeout(() => {
+            container.scrollTop = container.scrollHeight;
+            // Also scroll window if needed (for mobile)
+            // window.scrollTo(0, document.body.scrollHeight);
+        }, 0);
+    }
+}
+
+customElements.define('chat-container', ChatContainer);
+export { ChatContainer };
