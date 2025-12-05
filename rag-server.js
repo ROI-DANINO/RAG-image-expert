@@ -836,56 +836,110 @@ RESPONSE RULES:
     // Generate image with RAG-enhanced prompts
     app.post('/generate-image', async (req, res) => {
       try {
-        const { prompt, model = 'flux-schnell', sessionId, ...options } = req.body;
+        const { prompt, model = 'flux-schnell', sessionId, images, ...options } = req.body;
 
         if (!prompt) {
           return res.status(400).json({ error: 'Prompt is required' });
         }
 
-        if (!this.imageService.isEnabled()) {
-          return res.status(503).json({
-            error: 'Image generation unavailable. Set FAL_API_KEY or REPLICATE_API_TOKEN in .env'
+        // Check if this is image-to-image (reference image provided)
+        const isImageToImage = images && images.length > 0;
+
+        if (isImageToImage) {
+          // Route to image-to-image (HuggingFace Z-Image-Turbo)
+          if (!this.huggingfaceService.isEnabled()) {
+            return res.status(503).json({
+              error: 'Image-to-image unavailable. Set HUGGINGFACE_API_KEY in .env'
+            });
+          }
+
+          console.log(chalk.cyan(`[Image-to-Image] Processing with reference image...`));
+          console.log(chalk.cyan(`[Image-to-Image] Prompt: "${prompt.substring(0, 50)}..."`));
+
+          // Get RAG context for prompt enhancement
+          const ragResults = await this.queryRAG(`Best techniques for: ${prompt}`, 2);
+          const ragContext = ragResults.map(r => r.content).join('\n');
+
+          // Enhance prompt with Grok
+          const enhancementMessages = [
+            {
+              role: 'system',
+              content: 'You are an expert at writing prompts for image-to-image transformation. Enhance the user prompt with technical details while preserving the intent to use the reference image. Return ONLY the enhanced prompt.'
+            },
+            {
+              role: 'user',
+              content: `Enhance this image transformation prompt:\n${prompt}\n\nContext:\n${ragContext}`
+            }
+          ];
+
+          const enhancedPrompt = await this.queryLLM(enhancementMessages, req.apiKeys.xai);
+          console.log(chalk.green(`[Image-to-Image] Enhanced prompt: "${enhancedPrompt.substring(0, 80)}..."`));
+
+          // Transform image using reference
+          const result = await this.huggingfaceService.transformImage(
+            images[0], // Use first reference image
+            enhancedPrompt,
+            {
+              strength: options.strength || 0.8,
+              model: 'z-image-turbo'
+            }
+          );
+
+          res.json({
+            success: true,
+            originalPrompt: prompt,
+            enhancedPrompt,
+            images: result.images,
+            metadata: { ...result.metadata, mode: 'image-to-image' }
+          });
+
+        } else {
+          // Standard text-to-image generation
+          if (!this.imageService.isEnabled()) {
+            return res.status(503).json({
+              error: 'Image generation unavailable. Set FAL_API_KEY or REPLICATE_API_TOKEN in .env'
+            });
+          }
+
+          console.log(chalk.cyan(`[ImageGen] Processing prompt: "${prompt.substring(0, 50)}..."`));
+
+          // Step 1: Get RAG context for prompt enhancement
+          const ragResults = await this.queryRAG(`Best practices for: ${prompt}`, 3);
+          const ragContext = ragResults.map(r => r.content).join('\n');
+
+          // Step 2: Use Grok to enhance the prompt
+          const enhancementMessages = [
+            {
+              role: 'system',
+              content: 'You are an expert at writing prompts for Flux image generation. Enhance the user prompt with technical details while preserving intent. Return ONLY the enhanced prompt, no explanations.'
+            },
+            {
+              role: 'user',
+              content: `Enhance this prompt for Flux:\n${prompt}\n\nContext:\n${ragContext}`
+            }
+          ];
+
+          const enhancedPrompt = await this.queryLLM(enhancementMessages, req.apiKeys.xai);
+
+          console.log(chalk.green(`[ImageGen] Enhanced prompt: "${enhancedPrompt.substring(0, 80)}..."`));
+
+          // Step 3: Generate image
+          const result = await this.imageService.generateImage(enhancedPrompt, {
+            model,
+            ...options
+          });
+
+          res.json({
+            success: true,
+            originalPrompt: prompt,
+            enhancedPrompt,
+            images: result.images,
+            metadata: result.metadata
           });
         }
 
-        console.log(chalk.cyan(`[ImageGen] Processing prompt: "${prompt.substring(0, 50)}..."`));
-
-        // Step 1: Get RAG context for prompt enhancement
-        const ragResults = await this.queryRAG(`Best practices for: ${prompt}`, 3);
-        const ragContext = ragResults.map(r => r.content).join('\n');
-
-        // Step 2: Use Grok to enhance the prompt
-        const enhancementMessages = [
-          {
-            role: 'system',
-            content: 'You are an expert at writing prompts for Flux image generation. Enhance the user prompt with technical details while preserving intent. Return ONLY the enhanced prompt, no explanations.'
-          },
-          {
-            role: 'user',
-            content: `Enhance this prompt for Flux:\n${prompt}\n\nContext:\n${ragContext}`
-          }
-        ];
-
-        const enhancedPrompt = await this.queryLLM(enhancementMessages, req.apiKeys.xai);
-
-        console.log(chalk.green(`[ImageGen] Enhanced prompt: "${enhancedPrompt.substring(0, 80)}..."`));
-
-        // Step 3: Generate image
-        const result = await this.imageService.generateImage(enhancedPrompt, {
-          model,
-          ...options
-        });
-
         // Note: Memory saving moved to feedback endpoint (rating-based learning)
         // Memory MCP now only saves highly-rated generations (rating >= 5)
-
-        res.json({
-          success: true,
-          originalPrompt: prompt,
-          enhancedPrompt,
-          images: result.images,
-          metadata: result.metadata
-        });
 
       } catch (error) {
         console.error(chalk.red('[ImageGen] Error:'), error);

@@ -199,11 +199,18 @@ class ChatContainer extends HTMLElement {
 
         try {
             // 4. API Call
-            const data = await apiService.generateImage({
+            const requestData = {
                 prompt,
                 ...settings,
                 sessionId: this.sessionId
-            });
+            };
+
+            // Add reference images if provided (for image-to-image)
+            if (images && images.length > 0) {
+                requestData.images = images.map(img => img.data);
+            }
+
+            const data = await apiService.generateImage(requestData);
 
             // 5. Remove Loading
             this.removeLoading(loadingId);

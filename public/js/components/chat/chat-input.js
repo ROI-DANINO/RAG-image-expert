@@ -185,11 +185,17 @@ class ChatInput extends HTMLElement {
             }
         });
 
-        // Auto-resize textarea
-        textarea.addEventListener('input', () => {
+        // Auto-resize textarea function
+        const resizeTextarea = () => {
             textarea.style.height = 'auto';
             textarea.style.height = Math.min(textarea.scrollHeight, 150) + 'px';
-        });
+        };
+
+        // Auto-resize on input
+        textarea.addEventListener('input', resizeTextarea);
+
+        // Initial resize (in case there's pre-filled content)
+        resizeTextarea();
 
         // Send on Enter (without Shift)
         textarea.addEventListener('keydown', (e) => {
