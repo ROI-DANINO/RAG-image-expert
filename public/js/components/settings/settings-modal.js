@@ -68,20 +68,6 @@ class SettingsModal extends HTMLElement {
                         </button>
                     </div>
 
-                    <div class="modal-section">
-                        <h3>Features</h3>
-                        <div style="display: flex; justify-content: space-between; align-items: center; padding: 12px; background: var(--background-light); border-radius: 6px;">
-                            <div>
-                                <div style="font-weight: 500; margin-bottom: 4px;">Session Persistence</div>
-                                <div style="font-size: 12px; color: var(--text-muted);">Save conversations to database (52% token reduction)</div>
-                            </div>
-                            <label class="toggle-switch">
-                                <input type="checkbox" id="useDBSessions">
-                                <span class="toggle-slider"></span>
-                            </label>
-                        </div>
-                    </div>
-
                     <div class="modal-section" style="border-top: 1px solid var(--border-color); padding-top: 16px;">
                         <button class="close-settings" style="background: var(--primary-gradient); color: white; border: none; padding: 10px 24px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 600; width: 100%;">
                             Close Settings
@@ -91,55 +77,6 @@ class SettingsModal extends HTMLElement {
             </div>
         `;
 
-        // Add toggle switch styles
-        const style = document.createElement('style');
-        style.textContent = `
-            .toggle-switch {
-                position: relative;
-                display: inline-block;
-                width: 50px;
-                height: 24px;
-            }
-
-            .toggle-switch input {
-                opacity: 0;
-                width: 0;
-                height: 0;
-            }
-
-            .toggle-slider {
-                position: absolute;
-                cursor: pointer;
-                top: 0;
-                left: 0;
-                right: 0;
-                bottom: 0;
-                background-color: #ccc;
-                transition: .3s;
-                border-radius: 24px;
-            }
-
-            .toggle-slider:before {
-                position: absolute;
-                content: "";
-                height: 18px;
-                width: 18px;
-                left: 3px;
-                bottom: 3px;
-                background-color: white;
-                transition: .3s;
-                border-radius: 50%;
-            }
-
-            .toggle-switch input:checked + .toggle-slider {
-                background-color: var(--primary-color);
-            }
-
-            .toggle-switch input:checked + .toggle-slider:before {
-                transform: translateX(26px);
-            }
-        `;
-        this.appendChild(style);
     }
 
     attachEventListeners() {
@@ -169,19 +106,6 @@ class SettingsModal extends HTMLElement {
         // Refresh status button
         const refreshBtn = this.querySelector('.refresh-status');
         refreshBtn?.addEventListener('click', () => this.loadServiceStatus());
-
-        // DB Sessions toggle
-        const dbSessionsToggle = this.querySelector('#useDBSessions');
-        if (dbSessionsToggle) {
-            // Load current setting
-            const useDBSessions = localStorage.getItem('useDBSessions') === 'true';
-            dbSessionsToggle.checked = useDBSessions;
-
-            dbSessionsToggle.addEventListener('change', (e) => {
-                localStorage.setItem('useDBSessions', e.target.checked);
-                store.setState('useDBSessions', e.target.checked);
-            });
-        }
 
         // Load service status
         this.loadServiceStatus();
