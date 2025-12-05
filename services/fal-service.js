@@ -137,6 +137,82 @@ export class FalService {
    * @param {Object} config - LoRA generation config
    * @returns {Promise<Object>} Generation result
    */
+  /**
+   * Generate image using reference image (image-to-image with IP-Adapter)
+   * Uses FLUX General endpoint with reference_images parameter
+   * @param {string} referenceImage - Base64 data URL of reference image
+   * @param {string} prompt - Text prompt for transformation
+   * @param {Object} options - Generation options
+   * @returns {Promise<Object>} Generation result
+   */
+  async imageToImage(referenceImage, prompt, options = {}) {
+    if (!this.enabled) {
+      throw new Error('Fal service is not enabled');
+    }
+
+    const {
+      reference_strength = 0.75, // How much to follow reference (0.0-1.0)
+      image_size = 'landscape_4_3',
+      num_inference_steps = 28,
+      guidance_scale = 3.5
+    } = options;
+
+    console.log(`[FalService] Image-to-image with reference...`);
+    console.log(`[FalService] Prompt: "${prompt.substring(0, 100)}..."`);
+    console.log(`[FalService] Reference strength: ${reference_strength}`);
+
+    try {
+      const startTime = Date.now();
+
+      // FLUX General endpoint supports reference_images with IP-Adapter
+      const result = await fal.subscribe('fal-ai/flux-general', {
+        input: {
+          prompt,
+          reference_images: [{
+            image_url: referenceImage,
+            weight: reference_strength
+          }],
+          image_size,
+          num_inference_steps,
+          guidance_scale,
+          enable_safety_checker: false
+        },
+        logs: false,
+        onQueueUpdate: (update) => {
+          if (update.status === 'IN_PROGRESS') {
+            console.log(`[FalService] Progress: ${update.logs?.join(' ') || 'Processing...'}`);
+          }
+        }
+      });
+
+      const duration = ((Date.now() - startTime) / 1000).toFixed(2);
+      console.log(`[FalService] Generated in ${duration}s`);
+
+      const images = result.images.map(img => img.url);
+
+      return {
+        success: true,
+        images,
+        metadata: {
+          model: 'flux-general',
+          mode: 'image-to-image',
+          prompt,
+          reference_strength,
+          image_size,
+          duration: parseFloat(duration),
+          timestamp: new Date().toISOString(),
+          seed: result.seed || 'random',
+          width: result.images[0]?.width,
+          height: result.images[0]?.height
+        }
+      };
+
+    } catch (error) {
+      console.error('[FalService] Image-to-image failed:', error.message);
+      throw new Error(`Image-to-image failed: ${error.message}`);
+    }
+  }
+
   async generateWithLoRA(config) {
     if (!this.enabled) {
       throw new Error('Fal service is not enabled');

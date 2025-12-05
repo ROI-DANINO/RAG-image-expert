@@ -846,50 +846,53 @@ RESPONSE RULES:
         const isImageToImage = images && images.length > 0;
 
         if (isImageToImage) {
-          // For now, use text-to-image with image description in prompt
-          // TODO: Add proper ControlNet or IP-Adapter support for Flux models
-          console.log(chalk.yellow(`[Image-with-Reference] Using reference image for prompt enhancement...`));
-          console.log(chalk.yellow(`[Image-with-Reference] Note: Reference image used for context, not direct transformation`));
-
+          // Use Fal.ai FLUX General with IP-Adapter for true image-to-image
           if (!this.imageService.isEnabled()) {
             return res.status(503).json({
-              error: 'Image generation unavailable. Set FAL_API_KEY or REPLICATE_API_TOKEN in .env'
+              error: 'Image generation unavailable. Set FAL_API_KEY in .env'
             });
           }
 
-          console.log(chalk.cyan(`[ImageGen] Processing prompt with reference context: "${prompt.substring(0, 50)}..."`));
+          console.log(chalk.cyan(`[Image-to-Image] Processing with reference image...`));
+          console.log(chalk.cyan(`[Image-to-Image] Prompt: "${prompt.substring(0, 50)}..."`));
 
           // Get RAG context for prompt enhancement
-          const ragResults = await this.queryRAG(`Best practices for matching reference appearance: ${prompt}`, 3);
+          const ragResults = await this.queryRAG(`Best practices for: ${prompt}`, 3);
           const ragContext = ragResults.map(r => r.content).join('\n');
 
-          // Enhanced prompt that emphasizes matching the reference
+          // Enhanced prompt for image-to-image transformation
           const enhancementMessages = [
             {
               role: 'system',
-              content: 'You are an expert at writing prompts for Flux image generation that match reference photos. The user has provided a reference image. Create a detailed prompt that captures the subject\'s appearance (features, style, clothing) while incorporating their scenario request. Return ONLY the enhanced prompt, no explanations.'
+              content: 'You are an expert at writing prompts for Flux image-to-image with reference images. The user has provided a reference image that will be used as a visual guide. Enhance their prompt to describe the desired scene/scenario while the reference image provides the subject\'s appearance. Return ONLY the enhanced prompt, no explanations.'
             },
             {
               role: 'user',
-              content: `The user wants: "${prompt}"\n\nCreate a detailed Flux prompt that describes someone matching the reference image in this scenario.\n\nContext:\n${ragContext}`
+              content: `User prompt: "${prompt}"\n\nEnhance this for Flux image-to-image (reference image provides subject appearance).\n\nContext:\n${ragContext}`
             }
           ];
 
           const enhancedPrompt = await this.queryLLM(enhancementMessages, req.apiKeys.xai);
-          console.log(chalk.green(`[ImageGen] Enhanced prompt: "${enhancedPrompt.substring(0, 80)}..."`));
+          console.log(chalk.green(`[Image-to-Image] Enhanced prompt: "${enhancedPrompt.substring(0, 80)}..."`));
 
-          // Generate with standard text-to-image (using enhanced prompt that describes reference)
-          const result = await this.imageService.generateImage(enhancedPrompt, {
-            model,
-            ...options
-          });
+          // Use Fal's FLUX General with IP-Adapter for reference images
+          const result = await this.imageService.imageToImage(
+            images[0], // Reference image (base64 data URL)
+            enhancedPrompt,
+            {
+              reference_strength: options.reference_strength || 0.75,
+              image_size: options.aspect_ratio || options.image_size || 'landscape_4_3',
+              num_inference_steps: 28,
+              guidance_scale: 3.5
+            }
+          );
 
           res.json({
             success: true,
             originalPrompt: prompt,
             enhancedPrompt,
             images: result.images,
-            metadata: { ...result.metadata, mode: 'reference-guided' }
+            metadata: { ...result.metadata, mode: 'image-to-image' }
           });
 
         } else {
