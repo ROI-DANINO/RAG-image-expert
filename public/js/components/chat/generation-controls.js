@@ -39,13 +39,34 @@ class GenerationControls extends HTMLElement {
                     <label>Aspect Ratio</label>
                     <div class="aspect-ratio-grid">
                         ${IMAGE_GEN_DEFAULTS.ASPECT_RATIOS.map(ar => `
-                            <button class="aspect-btn ${ar.id === this.settings.aspect_ratio ? 'active' : ''}" 
-                                    data-id="${ar.id}" 
+                            <button class="aspect-btn ${ar.id === this.settings.aspect_ratio ? 'active' : ''}"
+                                    data-id="${ar.id}"
                                     title="${ar.label}">
                                 <div class="aspect-icon aspect-${ar.id}"></div>
                                 <span>${ar.label.split(' ')[0]}</span>
                             </button>
                         `).join('')}
+                    </div>
+                </div>
+
+                <div class="control-group generation-mode-controls">
+                    <div class="checkbox-control">
+                        <input type="checkbox" id="enhancementToggle" ${this.settings.enableEnhancement ? 'checked' : ''}>
+                        <label for="enhancementToggle">
+                            Enable Prompt Enhancement (RAG + LLM)
+                        </label>
+                    </div>
+
+                    <div class="checkbox-control">
+                        <input type="checkbox" id="imageToImageToggle" ${this.settings.useImageToImage ? 'checked' : ''}>
+                        <label for="imageToImageToggle">
+                            Use Image-to-Image Mode (when reference attached)
+                        </label>
+                    </div>
+
+                    <div class="help-text">
+                        <strong>Enhancement:</strong> Uses RAG knowledge + Grok to improve your prompt<br>
+                        <strong>Image-to-Image:</strong> Sends reference to model vs analyzing it in text
                     </div>
                 </div>
 
@@ -150,6 +171,49 @@ class GenerationControls extends HTMLElement {
             .aspect-portrait_4_3 { width: 12px; height: 16px; }
             .aspect-landscape_4_3 { width: 16px; height: 12px; }
 
+            .generation-mode-controls {
+                background: var(--surface, #f8f9fa);
+                border-radius: 8px;
+                padding: 12px;
+            }
+
+            .checkbox-control {
+                display: flex;
+                align-items: center;
+                margin-bottom: 8px;
+            }
+
+            .checkbox-control input[type="checkbox"] {
+                width: 18px;
+                height: 18px;
+                cursor: pointer;
+                margin-right: 8px;
+                margin-top: 0;
+            }
+
+            .checkbox-control label {
+                margin: 0 !important;
+                cursor: pointer;
+                font-size: 14px !important;
+                font-weight: 500 !important;
+                text-transform: none !important;
+                color: var(--text-primary) !important;
+                user-select: none;
+            }
+
+            .checkbox-control:hover {
+                opacity: 0.8;
+            }
+
+            .help-text {
+                font-size: 12px;
+                color: var(--text-secondary, #6c757d);
+                margin-top: 8px;
+                line-height: 1.4;
+                padding-top: 8px;
+                border-top: 1px solid var(--border-color);
+            }
+
             .advanced-toggle button {
                 background: none;
                 border: none;
@@ -230,6 +294,28 @@ class GenerationControls extends HTMLElement {
         // Seed Input
         this.querySelector('#seedInput').addEventListener('change', (e) => {
             this.settings.seed = e.target.value ? parseInt(e.target.value) : null;
+        });
+
+        // Enhancement Toggle
+        this.querySelector('#enhancementToggle').addEventListener('change', (e) => {
+            this.settings.enableEnhancement = e.target.checked;
+            console.log(`[GenerationControls] Enhancement ${e.target.checked ? 'enabled' : 'disabled'}`);
+            this.dispatchEvent(new CustomEvent('settings-changed', {
+                detail: this.settings,
+                bubbles: true,
+                composed: true
+            }));
+        });
+
+        // Image-to-Image Toggle
+        this.querySelector('#imageToImageToggle').addEventListener('change', (e) => {
+            this.settings.useImageToImage = e.target.checked;
+            console.log(`[GenerationControls] Image-to-Image mode ${e.target.checked ? 'enabled' : 'disabled'}`);
+            this.dispatchEvent(new CustomEvent('settings-changed', {
+                detail: this.settings,
+                bubbles: true,
+                composed: true
+            }));
         });
     }
 }

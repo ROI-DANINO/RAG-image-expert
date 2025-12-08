@@ -230,9 +230,15 @@ class ChatContainer extends HTMLElement {
                     'image-to-image-ip-adapter': '🔄 Image-to-Image (IP-Adapter)',
                     'image-to-image-huggingface': '🔄 Image-to-Image (HuggingFace)',
                     'image-edit': '✏️ Image Edit (nano-banana-pro)',
+                    'text-to-image-with-analysis': '🔍 Text-to-Image (with reference analysis)',
                     'text-to-image': '🖼️ Text-to-Image'
                 };
                 content += `**Mode:** ${modeLabels[data.metadata.mode] || data.metadata.mode}\n\n`;
+            }
+
+            // Show enhancement status
+            if (data.metadata?.hasOwnProperty('enhancementEnabled')) {
+                content += `**Enhancement:** ${data.metadata.enhancementEnabled ? 'Enabled ✓' : 'Disabled (raw prompt)'}\n\n`;
             }
 
             content += `**Enhanced Prompt:** ${data.enhancedPrompt}\n\n`;

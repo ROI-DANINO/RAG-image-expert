@@ -475,6 +475,47 @@ RESPONSE RULES:
   }
 
   /**
+   * Conditionally enhance prompt with RAG + LLM
+   * @param {string} prompt - Original user prompt
+   * @param {string} model - Model name for context
+   * @param {boolean} enableEnhancement - Whether to enhance or use raw prompt
+   * @param {string} ragContext - Optional pre-fetched RAG context
+   * @param {string} imageAnalysis - Optional vision analysis of reference image
+   * @returns {Promise<string>} Enhanced prompt or raw prompt
+   */
+  async enhancePromptIfEnabled(prompt, model, enableEnhancement, ragContext = null, imageAnalysis = null) {
+    if (!enableEnhancement) {
+      console.log(chalk.yellow(`[Prompt] Enhancement disabled, using raw prompt`));
+      return prompt;
+    }
+
+    // Get RAG context if not provided
+    if (!ragContext) {
+      const ragResults = await this.queryRAG(`Best practices for: ${prompt}`, 3);
+      ragContext = ragResults.map(r => r.content).join('\n');
+    }
+
+    // Build enhancement messages based on context
+    let systemContent = `You are an expert at writing prompts for ${model}. Enhance the user prompt with technical details while preserving intent. Return ONLY the enhanced prompt, no explanations.`;
+    let userContent = `Enhance this prompt:\n${prompt}\n\nContext:\n${ragContext}`;
+
+    // If image analysis provided, include it
+    if (imageAnalysis) {
+      systemContent = `You are an expert at writing prompts for ${model}. Use the visual analysis of the reference image to describe the subject accurately, then apply the user's requested transformation. Return ONLY the enhanced prompt.`;
+      userContent = `Reference image contains: ${imageAnalysis}\n\nUser transformation request: "${prompt}"\n\nRAG Context:\n${ragContext}\n\nCreate a detailed prompt that maintains the character from the reference but applies the transformation.`;
+    }
+
+    const enhancementMessages = [
+      { role: 'system', content: systemContent },
+      { role: 'user', content: userContent }
+    ];
+
+    const enhanced = await this.queryLLM(enhancementMessages, this.apiKey);
+    console.log(chalk.green(`[Prompt] Enhanced: "${enhanced.substring(0, 100)}..."`));
+    return enhanced;
+  }
+
+  /**
    * Get model capabilities and provider info
    * Returns: { provider, supportsReferenceImages, service, endpoint }
    */
@@ -936,14 +977,27 @@ RESPONSE RULES:
     // Generate image with RAG-enhanced prompts and 3-tier routing
     app.post('/generate-image', async (req, res) => {
       try {
-        const { prompt, model = 'nano-banana-pro', sessionId, images, ...options } = req.body;
+        const {
+          prompt,
+          model = 'nano-banana-pro',
+          sessionId,
+          images,
+          enableEnhancement = true,   // Default true for backwards compatibility
+          useImageToImage = true,     // Default true for backwards compatibility
+          ...options
+        } = req.body;
 
         if (!prompt) {
           return res.status(400).json({ error: 'Prompt is required' });
         }
 
-        const isImageToImage = images && images.length > 0;
+        // Determine if we should use image-to-image workflow
+        // Only if user wants it AND images are attached
+        const hasReferenceImages = images && images.length > 0;
+        const isImageToImage = useImageToImage && hasReferenceImages;
         const modelCapabilities = this.getModelCapabilities(model);
+
+        console.log(chalk.cyan(`[ImageGen] Mode: ${isImageToImage ? 'Image-to-Image' : 'Text-to-Image'}, Enhancement: ${enableEnhancement ? 'ON' : 'OFF'}`));
 
         // ============================================
         // IMAGE-TO-IMAGE WORKFLOW
@@ -972,18 +1026,13 @@ RESPONSE RULES:
               const ragResults = await this.queryRAG(`Best practices for: ${prompt}`, 3);
               const ragContext = ragResults.map(r => r.content).join('\n');
 
-              const enhancementMessages = [
-                {
-                  role: 'system',
-                  content: `You are an expert at writing prompts for ${model} image editing. The reference image shows the subject/scene. Enhance the prompt to describe the desired transformation or changes. Return ONLY the enhanced prompt.`
-                },
-                {
-                  role: 'user',
-                  content: `Reference contains: ${imageAnalysis}\n\nUser wants: "${prompt}"\n\nContext:\n${ragContext}\n\nEnhance for ${model} image editing.`
-                }
-              ];
-
-              const enhancedPrompt = await this.queryLLM(enhancementMessages, req.apiKeys.xai);
+              const enhancedPrompt = await this.enhancePromptIfEnabled(
+                prompt,
+                model,
+                enableEnhancement,
+                ragContext,
+                imageAnalysis
+              );
 
               const result = await this.imageService.editImage(
                 images, // Can support multiple images for nano-banana-pro
@@ -1006,7 +1055,8 @@ RESPONSE RULES:
                   ...result.metadata,
                   mode: 'image-edit',
                   modelUsed: model,
-                  visionAnalysis: imageAnalysis
+                  visionAnalysis: imageAnalysis,
+                  enhancementEnabled: enableEnhancement
                 }
               });
 
@@ -1017,18 +1067,13 @@ RESPONSE RULES:
               const ragResults = await this.queryRAG(`Best practices for: ${prompt}`, 3);
               const ragContext = ragResults.map(r => r.content).join('\n');
 
-              const enhancementMessages = [
-                {
-                  role: 'system',
-                  content: 'You are an expert at writing prompts for Flux image-to-image with IP-Adapter. The reference image provides the subject. Enhance the prompt to describe the desired scene/transformation. Return ONLY the enhanced prompt.'
-                },
-                {
-                  role: 'user',
-                  content: `Reference contains: ${imageAnalysis}\n\nUser wants: "${prompt}"\n\nContext:\n${ragContext}\n\nEnhance for Flux General with reference image.`
-                }
-              ];
-
-              const enhancedPrompt = await this.queryLLM(enhancementMessages, req.apiKeys.xai);
+              const enhancedPrompt = await this.enhancePromptIfEnabled(
+                prompt,
+                'flux-general',
+                enableEnhancement,
+                ragContext,
+                imageAnalysis
+              );
 
               const result = await this.imageService.imageToImage(
                 images[0],
@@ -1051,7 +1096,8 @@ RESPONSE RULES:
                   ...result.metadata,
                   mode: 'image-to-image-ip-adapter',
                   modelUsed: 'flux-general',
-                  visionAnalysis: imageAnalysis
+                  visionAnalysis: imageAnalysis,
+                  enhancementEnabled: enableEnhancement
                 }
               });
             }
@@ -1069,18 +1115,13 @@ RESPONSE RULES:
             const ragResults = await this.queryRAG(`Best practices for: ${prompt}`, 3);
             const ragContext = ragResults.map(r => r.content).join('\n');
 
-            const enhancementMessages = [
-              {
-                role: 'system',
-                content: 'Enhance this prompt for image-to-image transformation. Reference provides subject. Return ONLY the enhanced prompt.'
-              },
-              {
-                role: 'user',
-                content: `Reference: ${imageAnalysis}\n\nTransform to: "${prompt}"\n\nContext:\n${ragContext}`
-              }
-            ];
-
-            const enhancedPrompt = await this.queryLLM(enhancementMessages, req.apiKeys.xai);
+            const enhancedPrompt = await this.enhancePromptIfEnabled(
+              prompt,
+              model,
+              enableEnhancement,
+              ragContext,
+              imageAnalysis
+            );
 
             const result = await this.huggingfaceService.imageToImage(
               images[0],
@@ -1100,7 +1141,8 @@ RESPONSE RULES:
                 ...result.metadata,
                 mode: 'image-to-image-huggingface',
                 modelUsed: model,
-                visionAnalysis: imageAnalysis
+                visionAnalysis: imageAnalysis,
+                enhancementEnabled: enableEnhancement
               }
             });
 
@@ -1117,19 +1159,13 @@ RESPONSE RULES:
             const ragResults = await this.queryRAG(`Best practices for: ${prompt}`, 3);
             const ragContext = ragResults.map(r => r.content).join('\n');
 
-            const enhancementMessages = [
-              {
-                role: 'system',
-                content: `You are an expert at writing prompts for ${model}. Use the visual analysis of the reference image to describe the subject accurately, then apply the user's requested transformation. Return ONLY the enhanced prompt.`
-              },
-              {
-                role: 'user',
-                content: `Reference image contains: ${imageAnalysis}\n\nUser transformation request: "${prompt}"\n\nRAG Context:\n${ragContext}\n\nCreate a detailed prompt that maintains the character from the reference but applies the transformation.`
-              }
-            ];
-
-            const enhancedPrompt = await this.queryLLM(enhancementMessages, req.apiKeys.xai);
-            console.log(chalk.green(`[Enhanced Prompt] "${enhancedPrompt.substring(0, 100)}..."`));
+            const enhancedPrompt = await this.enhancePromptIfEnabled(
+              prompt,
+              model,
+              enableEnhancement,
+              ragContext,
+              imageAnalysis
+            );
 
             // Generate with selected model (standard text-to-image)
             const result = await this.imageService.generateImage(enhancedPrompt, {
@@ -1147,10 +1183,63 @@ RESPONSE RULES:
                 ...result.metadata,
                 mode: 'vision-enhanced-text-to-image',
                 modelUsed: model,
-                visionAnalysis: imageAnalysis
+                visionAnalysis: imageAnalysis,
+                enhancementEnabled: enableEnhancement
               }
             });
           }
+        }
+
+        // ============================================
+        // TEXT-TO-IMAGE WITH REFERENCE ANALYSIS
+        // (useImageToImage=false but images attached)
+        // ============================================
+        else if (hasReferenceImages && !isImageToImage) {
+          // User wants to analyze reference but use text-to-image generation
+          console.log(chalk.cyan(`[Text-to-Image] Analyzing reference for text description`));
+
+          if (!this.imageService.isEnabled()) {
+            return res.status(503).json({
+              error: 'Image generation unavailable. Set FAL_API_KEY in .env'
+            });
+          }
+
+          // Step 1: Analyze reference image with Grok Vision
+          const imageAnalysis = await this.analyzeReferenceImage(images[0], prompt);
+          console.log(chalk.green(`[Vision] Analysis: "${imageAnalysis.substring(0, 100)}..."`));
+
+          // Step 2: Enhance prompt with image analysis (if enabled)
+          const ragResults = await this.queryRAG(`Best practices for: ${prompt}`, 3);
+          const ragContext = ragResults.map(r => r.content).join('\n');
+
+          const enhancedPrompt = await this.enhancePromptIfEnabled(
+            prompt,
+            model,
+            enableEnhancement,
+            ragContext,
+            imageAnalysis  // Include image description
+          );
+
+          // Step 3: Generate with text-to-image (no image sent to model)
+          const result = await this.imageService.generateImage(enhancedPrompt, {
+            model,
+            ...options
+          });
+
+          return res.json({
+            success: true,
+            originalPrompt: prompt,
+            enhancedPrompt,
+            imageAnalysis,
+            images: result.images,
+            metadata: {
+              ...result.metadata,
+              mode: 'text-to-image-with-analysis',
+              modelUsed: model,
+              visionAnalysis: imageAnalysis,
+              enhancementEnabled: enableEnhancement
+            }
+          });
         }
 
         // ============================================
@@ -1165,21 +1254,12 @@ RESPONSE RULES:
 
           console.log(chalk.cyan(`[ImageGen] Text-to-image with ${model}`));
 
-          const ragResults = await this.queryRAG(`Best practices for: ${prompt}`, 3);
-          const ragContext = ragResults.map(r => r.content).join('\n');
-
-          const enhancementMessages = [
-            {
-              role: 'system',
-              content: `You are an expert at writing prompts for ${model}. Enhance the user prompt with technical details. Return ONLY the enhanced prompt.`
-            },
-            {
-              role: 'user',
-              content: `Enhance this prompt:\n${prompt}\n\nContext:\n${ragContext}`
-            }
-          ];
-
-          const enhancedPrompt = await this.queryLLM(enhancementMessages, req.apiKeys.xai);
+          // Conditional enhancement
+          const enhancedPrompt = await this.enhancePromptIfEnabled(
+            prompt,
+            model,
+            enableEnhancement
+          );
 
           const result = await this.imageService.generateImage(enhancedPrompt, {
             model,
@@ -1194,7 +1274,8 @@ RESPONSE RULES:
             metadata: {
               ...result.metadata,
               mode: 'text-to-image',
-              modelUsed: model
+              modelUsed: model,
+              enhancementEnabled: enableEnhancement
             }
           });
         }

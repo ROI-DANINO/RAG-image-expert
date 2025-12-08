@@ -82,7 +82,9 @@ export const IMAGE_GEN_DEFAULTS = {
         aspect_ratio: 'square_hd',
         num_images: 1,
         safety_tolerance: '2', // 1 (strict) to 5 (permissive)
-        seed: null
+        seed: null,
+        enableEnhancement: true,  // Enable RAG + LLM prompt enhancement
+        useImageToImage: true     // Use image-to-image mode when reference images attached
     }
 };
 
