@@ -229,6 +229,7 @@ class ChatContainer extends HTMLElement {
                     'vision-enhanced-text-to-image': '🎨 Vision-Enhanced Generation',
                     'image-to-image-ip-adapter': '🔄 Image-to-Image (IP-Adapter)',
                     'image-to-image-huggingface': '🔄 Image-to-Image (HuggingFace)',
+                    'image-edit': '✏️ Image Edit (nano-banana-pro)',
                     'text-to-image': '🖼️ Text-to-Image'
                 };
                 content += `**Mode:** ${modeLabels[data.metadata.mode] || data.metadata.mode}\n\n`;

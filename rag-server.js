@@ -482,9 +482,10 @@ RESPONSE RULES:
     const modelMap = {
       'nano-banana-pro': {
         provider: 'fal',
-        supportsReferenceImages: false, // No IP-Adapter support
+        supportsReferenceImages: true, // Supports /edit endpoint with image_urls
         service: 'fal',
-        endpoint: 'fal-ai/nano-banana-pro'
+        endpoint: 'fal-ai/nano-banana-pro',
+        editEndpoint: 'fal-ai/nano-banana-pro/edit'
       },
       'flux-schnell': {
         provider: 'fal',
@@ -956,55 +957,104 @@ RESPONSE RULES:
 
           // Step 2: Decide routing based on model capabilities
           if (modelCapabilities.supportsReferenceImages && modelCapabilities.service === 'fal') {
-            // ROUTE A: True image-to-image with IP-Adapter (flux-general)
+            // ROUTE A: Fal.ai models with reference image support
             if (!this.imageService.isEnabled()) {
               return res.status(503).json({
                 error: 'Image generation unavailable. Set FAL_API_KEY in .env'
               });
             }
 
-            console.log(chalk.cyan(`[Image-to-Image] Using FLUX General with IP-Adapter`));
+            // Check if model uses /edit endpoint (nano-banana-pro) or IP-Adapter (flux-general)
+            if (modelCapabilities.editEndpoint) {
+              // ROUTE A1: nano-banana-pro /edit endpoint
+              console.log(chalk.cyan(`[Image-to-Image] Using ${model} /edit endpoint`));
 
-            const ragResults = await this.queryRAG(`Best practices for: ${prompt}`, 3);
-            const ragContext = ragResults.map(r => r.content).join('\n');
+              const ragResults = await this.queryRAG(`Best practices for: ${prompt}`, 3);
+              const ragContext = ragResults.map(r => r.content).join('\n');
 
-            const enhancementMessages = [
-              {
-                role: 'system',
-                content: 'You are an expert at writing prompts for Flux image-to-image with IP-Adapter. The reference image provides the subject. Enhance the prompt to describe the desired scene/transformation. Return ONLY the enhanced prompt.'
-              },
-              {
-                role: 'user',
-                content: `Reference contains: ${imageAnalysis}\n\nUser wants: "${prompt}"\n\nContext:\n${ragContext}\n\nEnhance for Flux General with reference image.`
-              }
-            ];
+              const enhancementMessages = [
+                {
+                  role: 'system',
+                  content: `You are an expert at writing prompts for ${model} image editing. The reference image shows the subject/scene. Enhance the prompt to describe the desired transformation or changes. Return ONLY the enhanced prompt.`
+                },
+                {
+                  role: 'user',
+                  content: `Reference contains: ${imageAnalysis}\n\nUser wants: "${prompt}"\n\nContext:\n${ragContext}\n\nEnhance for ${model} image editing.`
+                }
+              ];
 
-            const enhancedPrompt = await this.queryLLM(enhancementMessages, req.apiKeys.xai);
+              const enhancedPrompt = await this.queryLLM(enhancementMessages, req.apiKeys.xai);
 
-            const result = await this.imageService.imageToImage(
-              images[0],
-              enhancedPrompt,
-              {
-                reference_strength: options.reference_strength || 0.75,
-                image_size: options.aspect_ratio || options.image_size || 'landscape_4_3',
-                num_inference_steps: 28,
-                guidance_scale: 3.5
-              }
-            );
+              const result = await this.imageService.editImage(
+                images, // Can support multiple images for nano-banana-pro
+                enhancedPrompt,
+                {
+                  num_images: 1,
+                  aspect_ratio: options.aspect_ratio || 'auto',
+                  resolution: options.resolution || '1K',
+                  output_format: 'png'
+                }
+              );
 
-            return res.json({
-              success: true,
-              originalPrompt: prompt,
-              enhancedPrompt,
-              imageAnalysis,
-              images: result.images,
-              metadata: {
-                ...result.metadata,
-                mode: 'image-to-image-ip-adapter',
-                modelUsed: 'flux-general',
-                visionAnalysis: imageAnalysis
-              }
-            });
+              return res.json({
+                success: true,
+                originalPrompt: prompt,
+                enhancedPrompt,
+                imageAnalysis,
+                images: result.images,
+                metadata: {
+                  ...result.metadata,
+                  mode: 'image-edit',
+                  modelUsed: model,
+                  visionAnalysis: imageAnalysis
+                }
+              });
+
+            } else {
+              // ROUTE A2: flux-general with IP-Adapter
+              console.log(chalk.cyan(`[Image-to-Image] Using FLUX General with IP-Adapter`));
+
+              const ragResults = await this.queryRAG(`Best practices for: ${prompt}`, 3);
+              const ragContext = ragResults.map(r => r.content).join('\n');
+
+              const enhancementMessages = [
+                {
+                  role: 'system',
+                  content: 'You are an expert at writing prompts for Flux image-to-image with IP-Adapter. The reference image provides the subject. Enhance the prompt to describe the desired scene/transformation. Return ONLY the enhanced prompt.'
+                },
+                {
+                  role: 'user',
+                  content: `Reference contains: ${imageAnalysis}\n\nUser wants: "${prompt}"\n\nContext:\n${ragContext}\n\nEnhance for Flux General with reference image.`
+                }
+              ];
+
+              const enhancedPrompt = await this.queryLLM(enhancementMessages, req.apiKeys.xai);
+
+              const result = await this.imageService.imageToImage(
+                images[0],
+                enhancedPrompt,
+                {
+                  reference_strength: options.reference_strength || 0.75,
+                  image_size: options.aspect_ratio || options.image_size || 'landscape_4_3',
+                  num_inference_steps: 28,
+                  guidance_scale: 3.5
+                }
+              );
+
+              return res.json({
+                success: true,
+                originalPrompt: prompt,
+                enhancedPrompt,
+                imageAnalysis,
+                images: result.images,
+                metadata: {
+                  ...result.metadata,
+                  mode: 'image-to-image-ip-adapter',
+                  modelUsed: 'flux-general',
+                  visionAnalysis: imageAnalysis
+                }
+              });
+            }
 
           } else if (modelCapabilities.supportsReferenceImages && modelCapabilities.service === 'huggingface') {
             // ROUTE B: HuggingFace image-to-image (z-image-turbo)

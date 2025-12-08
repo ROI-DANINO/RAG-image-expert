@@ -213,6 +213,78 @@ export class FalService {
     }
   }
 
+  /**
+   * Edit image using nano-banana-pro/edit endpoint
+   * Supports up to 14 reference images with 5-face memory
+   */
+  async editImage(referenceImages, prompt, options = {}) {
+    if (!this.enabled) {
+      throw new Error('Fal service is not enabled');
+    }
+
+    const {
+      num_images = 1,
+      aspect_ratio = 'auto',
+      resolution = '1K',
+      output_format = 'png'
+    } = options;
+
+    console.log(`[FalService] Editing image with nano-banana-pro...`);
+    console.log(`[FalService] Reference images: ${referenceImages.length}`);
+    console.log(`[FalService] Prompt: "${prompt.substring(0, 100)}..."`);
+
+    try {
+      const startTime = Date.now();
+
+      // Convert base64 data URLs to URLs that fal.ai can access
+      // For now, pass them as-is (fal.ai supports data URLs)
+      const imageUrls = Array.isArray(referenceImages) ? referenceImages : [referenceImages];
+
+      const result = await fal.subscribe('fal-ai/nano-banana-pro/edit', {
+        input: {
+          prompt,
+          image_urls: imageUrls,
+          num_images,
+          aspect_ratio,
+          resolution,
+          output_format,
+          enable_web_search: false
+        },
+        logs: false,
+        onQueueUpdate: (update) => {
+          if (update.status === 'IN_PROGRESS') {
+            console.log(`[FalService] Progress: ${update.logs?.join(' ') || 'Processing...'}`);
+          }
+        }
+      });
+
+      const duration = ((Date.now() - startTime) / 1000).toFixed(2);
+      console.log(`[FalService] Generated in ${duration}s`);
+
+      const images = result.images.map(img => img.url);
+
+      return {
+        success: true,
+        images,
+        metadata: {
+          model: 'nano-banana-pro',
+          mode: 'image-edit',
+          prompt,
+          num_reference_images: imageUrls.length,
+          aspect_ratio,
+          resolution,
+          duration: parseFloat(duration),
+          timestamp: new Date().toISOString(),
+          description: result.description || null
+        }
+      };
+
+    } catch (error) {
+      console.error('[FalService] Image edit failed:', error.message);
+      throw new Error(`Image edit failed: ${error.message}`);
+    }
+  }
+
   async generateWithLoRA(config) {
     if (!this.enabled) {
       throw new Error('Fal service is not enabled');
