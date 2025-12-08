@@ -4,7 +4,8 @@
  */
 
 import { readImageAsDataURL } from '../../utils/image-utils.js';
-import './generation-controls.js';
+// Generation controls disabled - pure chat interface
+// import './generation-controls.js';
 
 class ChatInput extends HTMLElement {
     constructor() {
