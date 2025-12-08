@@ -236,9 +236,23 @@ export class FalService {
     try {
       const startTime = Date.now();
 
-      // Convert base64 data URLs to URLs that fal.ai can access
-      // For now, pass them as-is (fal.ai supports data URLs)
-      const imageUrls = Array.isArray(referenceImages) ? referenceImages : [referenceImages];
+      // Convert base64 data URLs to Fal storage URLs
+      const imageArray = Array.isArray(referenceImages) ? referenceImages : [referenceImages];
+      const imageUrls = [];
+
+      for (const imageDataUrl of imageArray) {
+        if (imageDataUrl.startsWith('data:')) {
+          // Convert base64 data URL to Blob and upload to Fal storage
+          const response = await fetch(imageDataUrl);
+          const blob = await response.blob();
+          const uploadedUrl = await fal.storage.upload(blob);
+          imageUrls.push(uploadedUrl);
+          console.log(`[FalService] Uploaded image to Fal storage: ${uploadedUrl.substring(0, 60)}...`);
+        } else {
+          // Already a URL, use as-is
+          imageUrls.push(imageDataUrl);
+        }
+      }
 
       const result = await fal.subscribe('fal-ai/nano-banana-pro/edit', {
         input: {
