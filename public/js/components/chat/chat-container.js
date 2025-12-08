@@ -216,8 +216,26 @@ class ChatContainer extends HTMLElement {
             this.removeLoading(loadingId);
 
             // 6. Format Response
-            let content = `**Enhanced Prompt:** ${data.enhancedPrompt}\n\n`;
-            
+            let content = '';
+
+            // Add vision analysis if available
+            if (data.imageAnalysis) {
+                content += `**Reference Analysis:** ${data.imageAnalysis}\n\n`;
+            }
+
+            // Add mode info
+            if (data.metadata?.mode) {
+                const modeLabels = {
+                    'vision-enhanced-text-to-image': '🎨 Vision-Enhanced Generation',
+                    'image-to-image-ip-adapter': '🔄 Image-to-Image (IP-Adapter)',
+                    'image-to-image-huggingface': '🔄 Image-to-Image (HuggingFace)',
+                    'text-to-image': '🖼️ Text-to-Image'
+                };
+                content += `**Mode:** ${modeLabels[data.metadata.mode] || data.metadata.mode}\n\n`;
+            }
+
+            content += `**Enhanced Prompt:** ${data.enhancedPrompt}\n\n`;
+
             if (data.images && data.images.length > 0) {
                 // Add images as markdown or utilize the images prop if we supported urls there
                 // Since chat-message supports images prop with base64/url, let's try to use that

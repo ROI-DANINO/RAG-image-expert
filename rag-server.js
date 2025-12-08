@@ -445,6 +445,105 @@ RESPONSE RULES:
     }
   }
 
+  /**
+   * Analyze reference image with Grok Vision
+   * Extracts: subject, composition, lighting, style, clothing, pose
+   */
+  async analyzeReferenceImage(imageDataUrl, userPrompt) {
+    const messages = [
+      {
+        role: 'system',
+        content: 'You are an expert image analyst. Describe the main subject, their appearance, pose, clothing, lighting, and composition. Be specific and concise. Focus on visual details that would help recreate this character in a different scene.'
+      },
+      {
+        role: 'user',
+        content: [
+          {
+            type: 'image_url',
+            image_url: { url: imageDataUrl }
+          },
+          {
+            type: 'text',
+            text: `Analyze this reference image. The user wants to: "${userPrompt}"\n\nDescribe the subject's visual characteristics that should be preserved.`
+          }
+        ]
+      }
+    ];
+
+    const analysis = await this.queryLLM(messages, this.apiKey);
+    return analysis;
+  }
+
+  /**
+   * Get model capabilities and provider info
+   * Returns: { provider, supportsReferenceImages, service, endpoint }
+   */
+  getModelCapabilities(modelId) {
+    const modelMap = {
+      'nano-banana-pro': {
+        provider: 'fal',
+        supportsReferenceImages: false, // No IP-Adapter support
+        service: 'fal',
+        endpoint: 'fal-ai/nano-banana-pro'
+      },
+      'flux-schnell': {
+        provider: 'fal',
+        supportsReferenceImages: false,
+        service: 'fal',
+        endpoint: 'fal-ai/flux/schnell'
+      },
+      'flux-dev': {
+        provider: 'fal',
+        supportsReferenceImages: false,
+        service: 'fal',
+        endpoint: 'fal-ai/flux/dev'
+      },
+      'flux-pro': {
+        provider: 'fal',
+        supportsReferenceImages: false,
+        service: 'fal',
+        endpoint: 'fal-ai/flux-pro'
+      },
+      'flux-general': {
+        provider: 'fal',
+        supportsReferenceImages: true, // Only model with IP-Adapter
+        service: 'fal',
+        endpoint: 'fal-ai/flux-general'
+      },
+      'z-image-turbo': {
+        provider: 'huggingface',
+        supportsReferenceImages: true, // HF image-to-image
+        service: 'huggingface',
+        endpoint: 'Tongyi-MAI/Z-Image-Turbo'
+      },
+      'flux-realism': {
+        provider: 'fal',
+        supportsReferenceImages: false,
+        service: 'fal',
+        endpoint: 'fal-ai/flux-realism'
+      },
+      'flux-lora': {
+        provider: 'fal',
+        supportsReferenceImages: false,
+        service: 'fal',
+        endpoint: 'fal-ai/flux-lora'
+      },
+      'sdxl': {
+        provider: 'fal',
+        supportsReferenceImages: false,
+        service: 'fal',
+        endpoint: 'fal-ai/stable-diffusion-v3-medium'
+      }
+    };
+
+    return modelMap[modelId] || {
+      provider: 'fal',
+      supportsReferenceImages: false,
+      service: 'fal',
+      endpoint: modelId
+    };
+  }
+
   setupRoutes() {
     // Health check
     app.get('/health', (req, res) => {
@@ -833,113 +932,211 @@ RESPONSE RULES:
     // Phase 3: Image Generation Endpoints
     // ==========================================
 
-    // Generate image with RAG-enhanced prompts
+    // Generate image with RAG-enhanced prompts and 3-tier routing
     app.post('/generate-image', async (req, res) => {
       try {
-        const { prompt, model = 'flux-schnell', sessionId, images, ...options } = req.body;
+        const { prompt, model = 'nano-banana-pro', sessionId, images, ...options } = req.body;
 
         if (!prompt) {
           return res.status(400).json({ error: 'Prompt is required' });
         }
 
-        // Check if this is image-to-image (reference image provided)
         const isImageToImage = images && images.length > 0;
+        const modelCapabilities = this.getModelCapabilities(model);
 
+        // ============================================
+        // IMAGE-TO-IMAGE WORKFLOW
+        // ============================================
         if (isImageToImage) {
-          // Use Fal.ai FLUX General with IP-Adapter for true image-to-image
-          if (!this.imageService.isEnabled()) {
-            return res.status(503).json({
-              error: 'Image generation unavailable. Set FAL_API_KEY in .env'
+          console.log(chalk.cyan(`[Image-to-Image] Model: ${model}, Reference image attached`));
+
+          // Step 1: Analyze reference image with Grok Vision
+          const imageAnalysis = await this.analyzeReferenceImage(images[0], prompt);
+          console.log(chalk.green(`[Vision] Analysis: "${imageAnalysis.substring(0, 100)}..."`));
+
+          // Step 2: Decide routing based on model capabilities
+          if (modelCapabilities.supportsReferenceImages && modelCapabilities.service === 'fal') {
+            // ROUTE A: True image-to-image with IP-Adapter (flux-general)
+            if (!this.imageService.isEnabled()) {
+              return res.status(503).json({
+                error: 'Image generation unavailable. Set FAL_API_KEY in .env'
+              });
+            }
+
+            console.log(chalk.cyan(`[Image-to-Image] Using FLUX General with IP-Adapter`));
+
+            const ragResults = await this.queryRAG(`Best practices for: ${prompt}`, 3);
+            const ragContext = ragResults.map(r => r.content).join('\n');
+
+            const enhancementMessages = [
+              {
+                role: 'system',
+                content: 'You are an expert at writing prompts for Flux image-to-image with IP-Adapter. The reference image provides the subject. Enhance the prompt to describe the desired scene/transformation. Return ONLY the enhanced prompt.'
+              },
+              {
+                role: 'user',
+                content: `Reference contains: ${imageAnalysis}\n\nUser wants: "${prompt}"\n\nContext:\n${ragContext}\n\nEnhance for Flux General with reference image.`
+              }
+            ];
+
+            const enhancedPrompt = await this.queryLLM(enhancementMessages, req.apiKeys.xai);
+
+            const result = await this.imageService.imageToImage(
+              images[0],
+              enhancedPrompt,
+              {
+                reference_strength: options.reference_strength || 0.75,
+                image_size: options.aspect_ratio || options.image_size || 'landscape_4_3',
+                num_inference_steps: 28,
+                guidance_scale: 3.5
+              }
+            );
+
+            return res.json({
+              success: true,
+              originalPrompt: prompt,
+              enhancedPrompt,
+              imageAnalysis,
+              images: result.images,
+              metadata: {
+                ...result.metadata,
+                mode: 'image-to-image-ip-adapter',
+                modelUsed: 'flux-general',
+                visionAnalysis: imageAnalysis
+              }
+            });
+
+          } else if (modelCapabilities.supportsReferenceImages && modelCapabilities.service === 'huggingface') {
+            // ROUTE B: HuggingFace image-to-image (z-image-turbo)
+            if (!this.huggingfaceService.isEnabled()) {
+              return res.status(503).json({
+                error: 'HuggingFace service unavailable. Set HUGGINGFACE_API_KEY in .env'
+              });
+            }
+
+            console.log(chalk.cyan(`[Image-to-Image] Using HuggingFace: ${model}`));
+
+            const ragResults = await this.queryRAG(`Best practices for: ${prompt}`, 3);
+            const ragContext = ragResults.map(r => r.content).join('\n');
+
+            const enhancementMessages = [
+              {
+                role: 'system',
+                content: 'Enhance this prompt for image-to-image transformation. Reference provides subject. Return ONLY the enhanced prompt.'
+              },
+              {
+                role: 'user',
+                content: `Reference: ${imageAnalysis}\n\nTransform to: "${prompt}"\n\nContext:\n${ragContext}`
+              }
+            ];
+
+            const enhancedPrompt = await this.queryLLM(enhancementMessages, req.apiKeys.xai);
+
+            const result = await this.huggingfaceService.imageToImage(
+              images[0],
+              enhancedPrompt,
+              {
+                strength: options.reference_strength || 0.75
+              }
+            );
+
+            return res.json({
+              success: true,
+              originalPrompt: prompt,
+              enhancedPrompt,
+              imageAnalysis,
+              images: result.images,
+              metadata: {
+                ...result.metadata,
+                mode: 'image-to-image-huggingface',
+                modelUsed: model,
+                visionAnalysis: imageAnalysis
+              }
+            });
+
+          } else {
+            // ROUTE C: Vision-enhanced text-to-image (most models)
+            if (!this.imageService.isEnabled()) {
+              return res.status(503).json({
+                error: 'Image generation unavailable. Set FAL_API_KEY in .env'
+              });
+            }
+
+            console.log(chalk.cyan(`[Image-to-Image] Using vision-enhanced text-to-image: ${model}`));
+
+            const ragResults = await this.queryRAG(`Best practices for: ${prompt}`, 3);
+            const ragContext = ragResults.map(r => r.content).join('\n');
+
+            const enhancementMessages = [
+              {
+                role: 'system',
+                content: `You are an expert at writing prompts for ${model}. Use the visual analysis of the reference image to describe the subject accurately, then apply the user's requested transformation. Return ONLY the enhanced prompt.`
+              },
+              {
+                role: 'user',
+                content: `Reference image contains: ${imageAnalysis}\n\nUser transformation request: "${prompt}"\n\nRAG Context:\n${ragContext}\n\nCreate a detailed prompt that maintains the character from the reference but applies the transformation.`
+              }
+            ];
+
+            const enhancedPrompt = await this.queryLLM(enhancementMessages, req.apiKeys.xai);
+            console.log(chalk.green(`[Enhanced Prompt] "${enhancedPrompt.substring(0, 100)}..."`));
+
+            // Generate with selected model (standard text-to-image)
+            const result = await this.imageService.generateImage(enhancedPrompt, {
+              model,
+              ...options
+            });
+
+            return res.json({
+              success: true,
+              originalPrompt: prompt,
+              enhancedPrompt,
+              imageAnalysis,
+              images: result.images,
+              metadata: {
+                ...result.metadata,
+                mode: 'vision-enhanced-text-to-image',
+                modelUsed: model,
+                visionAnalysis: imageAnalysis
+              }
             });
           }
+        }
 
-          console.log(chalk.cyan(`[Image-to-Image] Processing with reference image...`));
-          console.log(chalk.cyan(`[Image-to-Image] Prompt: "${prompt.substring(0, 50)}..."`));
-
-          // Get RAG context for prompt enhancement
-          const ragResults = await this.queryRAG(`Best practices for: ${prompt}`, 3);
-          const ragContext = ragResults.map(r => r.content).join('\n');
-
-          // Enhanced prompt for image-to-image transformation
-          const enhancementMessages = [
-            {
-              role: 'system',
-              content: 'You are an expert at writing prompts for Flux image-to-image with reference images. The user has provided a reference image that will be used as a visual guide. Enhance their prompt to describe the desired scene/scenario while the reference image provides the subject\'s appearance. Return ONLY the enhanced prompt, no explanations.'
-            },
-            {
-              role: 'user',
-              content: `User prompt: "${prompt}"\n\nEnhance this for Flux image-to-image (reference image provides subject appearance).\n\nContext:\n${ragContext}`
-            }
-          ];
-
-          const enhancedPrompt = await this.queryLLM(enhancementMessages, req.apiKeys.xai);
-          console.log(chalk.green(`[Image-to-Image] Enhanced prompt: "${enhancedPrompt.substring(0, 80)}..."`));
-
-          // Use Fal's FLUX General with IP-Adapter for reference images
-          const result = await this.imageService.imageToImage(
-            images[0], // Reference image (base64 data URL)
-            enhancedPrompt,
-            {
-              reference_strength: options.reference_strength || 0.75,
-              image_size: options.aspect_ratio || options.image_size || 'landscape_4_3',
-              num_inference_steps: 28,
-              guidance_scale: 3.5
-            }
-          );
-
-          res.json({
-            success: true,
-            originalPrompt: prompt,
-            enhancedPrompt,
-            images: result.images,
-            metadata: {
-              ...result.metadata,
-              mode: 'image-to-image',
-              modelUsed: 'flux-general',
-              referenceStrength: options.reference_strength || 0.75,
-              imageSize: options.aspect_ratio || options.image_size || 'landscape_4_3',
-              numInferenceSteps: 28,
-              guidanceScale: 3.5
-            }
-          });
-
-        } else {
-          // Standard text-to-image generation
+        // ============================================
+        // STANDARD TEXT-TO-IMAGE (no reference)
+        // ============================================
+        else {
           if (!this.imageService.isEnabled()) {
             return res.status(503).json({
               error: 'Image generation unavailable. Set FAL_API_KEY or REPLICATE_API_TOKEN in .env'
             });
           }
 
-          console.log(chalk.cyan(`[ImageGen] Processing prompt: "${prompt.substring(0, 50)}..."`));
+          console.log(chalk.cyan(`[ImageGen] Text-to-image with ${model}`));
 
-          // Step 1: Get RAG context for prompt enhancement
           const ragResults = await this.queryRAG(`Best practices for: ${prompt}`, 3);
           const ragContext = ragResults.map(r => r.content).join('\n');
 
-          // Step 2: Use Grok to enhance the prompt
           const enhancementMessages = [
             {
               role: 'system',
-              content: 'You are an expert at writing prompts for Flux image generation. Enhance the user prompt with technical details while preserving intent. Return ONLY the enhanced prompt, no explanations.'
+              content: `You are an expert at writing prompts for ${model}. Enhance the user prompt with technical details. Return ONLY the enhanced prompt.`
             },
             {
               role: 'user',
-              content: `Enhance this prompt for Flux:\n${prompt}\n\nContext:\n${ragContext}`
+              content: `Enhance this prompt:\n${prompt}\n\nContext:\n${ragContext}`
             }
           ];
 
           const enhancedPrompt = await this.queryLLM(enhancementMessages, req.apiKeys.xai);
 
-          console.log(chalk.green(`[ImageGen] Enhanced prompt: "${enhancedPrompt.substring(0, 80)}..."`));
-
-          // Step 3: Generate image
           const result = await this.imageService.generateImage(enhancedPrompt, {
             model,
             ...options
           });
 
-          res.json({
+          return res.json({
             success: true,
             originalPrompt: prompt,
             enhancedPrompt,
@@ -947,14 +1144,10 @@ RESPONSE RULES:
             metadata: {
               ...result.metadata,
               mode: 'text-to-image',
-              modelUsed: model,
-              ...options // Include all user-provided options (aspect_ratio, num_inference_steps, etc.)
+              modelUsed: model
             }
           });
         }
-
-        // Note: Memory saving moved to feedback endpoint (rating-based learning)
-        // Memory MCP now only saves highly-rated generations (rating >= 5)
 
       } catch (error) {
         console.error(chalk.red('[ImageGen] Error:'), error);
@@ -964,7 +1157,7 @@ RESPONSE RULES:
           await this.memoryService.rememberFailure({
             prompt: req.body.prompt,
             error: error.message,
-            model: req.body.model || 'flux-schnell'
+            model: req.body.model || 'nano-banana-pro'
           });
         }
 
