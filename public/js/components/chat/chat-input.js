@@ -21,17 +21,18 @@ class ChatInput extends HTMLElement {
     render() {
         this.innerHTML = `
             <div class="input-root">
-                <div id="controlsContainer" style="display: none;">
+                <!-- Generation mode disabled - pure chat interface -->
+                <!-- <div id="controlsContainer" style="display: none;">
                     <generation-controls></generation-controls>
-                </div>
-                
+                </div> -->
+
                 <div class="input-container">
                     <div class="input-actions-left">
-                        <button id="toggleGenMode" class="action-btn" title="Toggle Image Generation Mode">
+                        <!-- <button id="toggleGenMode" class="action-btn" title="Toggle Image Generation Mode">
                             🎨
-                        </button>
+                        </button> -->
                         <input type="file" id="imageFileInput" accept="image/*" style="display: none;">
-                        <button id="imageUploadButton" class="action-btn" title="Upload image" aria-label="Upload image">
+                        <button id="imageUploadButton" class="action-btn" title="Upload reference image" aria-label="Upload reference image">
                             📎
                         </button>
                     </div>
@@ -162,18 +163,20 @@ class ChatInput extends HTMLElement {
         const sendBtn = this.querySelector('#sendButton');
         const uploadBtn = this.querySelector('#imageUploadButton');
         const fileInput = this.querySelector('#imageFileInput');
-        const toggleGenBtn = this.querySelector('#toggleGenMode');
-        const controlsContainer = this.querySelector('#controlsContainer');
+        // const toggleGenBtn = this.querySelector('#toggleGenMode');
+        // const controlsContainer = this.querySelector('#controlsContainer');
 
+        // Generation mode disabled - pure chat interface
+        /*
         // Toggle Generation Mode
         toggleGenBtn.addEventListener('click', () => {
             this.isGenerationMode = !this.isGenerationMode;
-            
+
             // Update UI
             toggleGenBtn.classList.toggle('active', this.isGenerationMode);
             controlsContainer.style.display = this.isGenerationMode ? 'block' : 'none';
             this.classList.toggle('gen-mode', this.isGenerationMode);
-            
+
             // Update placeholders
             if (this.isGenerationMode) {
                 textarea.placeholder = "Describe the image you want to generate...";
@@ -184,6 +187,7 @@ class ChatInput extends HTMLElement {
                 sendBtn.textContent = "Send";
             }
         });
+        */
 
         // Auto-resize textarea function
         const resizeTextarea = () => {
@@ -281,29 +285,14 @@ class ChatInput extends HTMLElement {
 
         if (!message && this.attachedImages.length === 0) return;
 
-        if (this.isGenerationMode) {
-            // Get generation settings
-            const controls = this.querySelector('generation-controls');
-            const settings = controls ? controls.getValues() : {};
-
-            this.dispatchEvent(new CustomEvent('generation-requested', {
-                detail: {
-                    prompt: message,
-                    settings: settings,
-                    images: [...this.attachedImages] // For img2img (later)
-                },
-                bubbles: true
-            }));
-        } else {
-            // Standard chat message
-            this.dispatchEvent(new CustomEvent('message-sent', {
-                detail: {
-                    message,
-                    images: [...this.attachedImages]
-                },
-                bubbles: true
-            }));
-        }
+        // Pure chat mode - always send chat messages
+        this.dispatchEvent(new CustomEvent('message-sent', {
+            detail: {
+                message,
+                images: [...this.attachedImages]
+            },
+            bubbles: true
+        }));
 
         // Clear input
         textarea.value = '';

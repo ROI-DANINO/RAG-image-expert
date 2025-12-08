@@ -102,19 +102,19 @@ class ChatContainer extends HTMLElement {
         const welcomeDiv = document.createElement('div');
         welcomeDiv.className = 'welcome';
         welcomeDiv.innerHTML = `
-            <h2>Welcome! How can I help you today?</h2>
-            <p>Ask me about AI image generation, LoRA training, or Instagram-style prompts.</p>
+            <h2>Visual Director & Prompt Engineer</h2>
+            <p>Expert prompts for Higgsfield Soul ID, Nano Banana Pro, and Flux.</p>
 
             <div class="welcome-examples">
                 <h3>Try asking:</h3>
-                <div class="example-query" data-query="How do I create realistic Instagram selfies?">
-                    How do I create realistic Instagram selfies?
+                <div class="example-query" data-query="I need an Instagram Story prompt for a gym mirror selfie">
+                    I need an Instagram Story prompt for a gym mirror selfie
                 </div>
-                <div class="example-query" data-query="What are the best LoRA training parameters?">
-                    What are the best LoRA training parameters?
+                <div class="example-query" data-query="Create a Fanvue feed post prompt with golden hour lighting">
+                    Create a Fanvue feed post prompt with golden hour lighting
                 </div>
-                <div class="example-query" data-query="How to add imperfections for photorealistic images?">
-                    How to add imperfections for photorealistic images?
+                <div class="example-query" data-query="How do I describe fabric textures in Flux prompts?">
+                    How do I describe fabric textures in Flux prompts?
                 </div>
             </div>
         `;
@@ -133,7 +133,8 @@ class ChatContainer extends HTMLElement {
     attachEventListeners() {
         const input = this.querySelector('chat-input');
         input.addEventListener('message-sent', (e) => this.handleMessageSent(e.detail));
-        input.addEventListener('generation-requested', (e) => this.handleGenerationRequest(e.detail));
+        // Generation mode disabled - pure chat interface
+        // input.addEventListener('generation-requested', (e) => this.handleGenerationRequest(e.detail));
     }
 
     async handleMessageSent({ message, images }) {
@@ -178,6 +179,8 @@ class ChatContainer extends HTMLElement {
         }
     }
 
+    // Generation mode disabled - pure chat interface
+    /*
     async handleGenerationRequest({ prompt, settings, images }) {
         if (this.isFirstMessage) {
             const welcome = this.querySelector('.welcome');
@@ -247,7 +250,7 @@ class ChatContainer extends HTMLElement {
                 // Add images as markdown or utilize the images prop if we supported urls there
                 // Since chat-message supports images prop with base64/url, let's try to use that
                 // But chat-message expects {data: url, name: name}
-                
+
                 const resultImages = data.images.map((url, i) => ({
                     data: url,
                     name: `Generated Image ${i+1}`
@@ -266,6 +269,7 @@ class ChatContainer extends HTMLElement {
             input.setDisabled(false);
         }
     }
+    */
 
     addMessage(content, isUser, images = null, context = null, userQuery = null, generationMetadata = null) {
         const container = this.querySelector('#chatMessages');

@@ -11,10 +11,11 @@ export const API_CONFIG = {
         SESSIONS: '/sessions',
         SERVICES_STATUS: '/services/status',
         API_KEYS_ENV: '/api-keys/env',
-        GENERATE_IMAGE: '/generate-image',
-        GENERATE_IMAGE_MODELS: '/generate-image/models',
-        ENHANCE_IMAGE: '/enhance-image',
-        TRAIN_LORA: '/train-lora',
+        // Image generation endpoints disabled - pure LLM + RAG mode
+        // GENERATE_IMAGE: '/generate-image',
+        // GENERATE_IMAGE_MODELS: '/generate-image/models',
+        // ENHANCE_IMAGE: '/enhance-image',
+        // TRAIN_LORA: '/train-lora',
         MEMORY_STATS: '/memory/stats',
         MEMORY_PREFERENCE: '/memory/preference'
     },
@@ -62,6 +63,8 @@ export const UI_CONFIG = {
     DEBOUNCE_DELAY: 300
 };
 
+// Image generation configuration - DISABLED (pure LLM + RAG prompt engineering mode)
+/*
 export const IMAGE_GEN_DEFAULTS = {
     MODELS: [
         { id: 'nano-banana-pro', name: 'Nano Banana Pro (Default)', provider: 'fal' },
@@ -87,6 +90,7 @@ export const IMAGE_GEN_DEFAULTS = {
         useImageToImage: true     // Use image-to-image mode when reference images attached
     }
 };
+*/
 
 export const STORAGE_KEYS = {
     API_KEYS: 'apiKeys',
