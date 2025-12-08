@@ -58,25 +58,36 @@ class RAGServer {
     this.useDBSessions = process.env.USE_DB_SESSIONS === 'true';
     this.enableIntentDetection = process.env.ENABLE_INTENT_DETECTION !== 'false'; // Default true
 
+    // ==========================================
+    // Image Generation Services - DISABLED
+    // Pure LLM + RAG mode for prompt engineering
+    // ==========================================
+
     // Initialize new services (modular architecture for v1.0)
     // Auto-detect which image generation service to use (Fal preferred over Replicate)
-    const falKey = process.env.FAL_API_KEY;
-    const replicateKey = process.env.REPLICATE_API_TOKEN;
+    // const falKey = process.env.FAL_API_KEY;
+    // const replicateKey = process.env.REPLICATE_API_TOKEN;
 
-    if (falKey) {
-      this.imageService = new FalService(falKey);
-      this.imageProvider = 'fal';
-    } else if (replicateKey) {
-      this.imageService = new ReplicateService(replicateKey);
-      this.imageProvider = 'replicate';
-    } else {
-      this.imageService = new ReplicateService(null); // Disabled placeholder
-      this.imageProvider = 'none';
-    }
+    // if (falKey) {
+    //   this.imageService = new FalService(falKey);
+    //   this.imageProvider = 'fal';
+    // } else if (replicateKey) {
+    //   this.imageService = new ReplicateService(replicateKey);
+    //   this.imageProvider = 'replicate';
+    // } else {
+    //   this.imageService = new ReplicateService(null); // Disabled placeholder
+    //   this.imageProvider = 'none';
+    // }
+
+    // Placeholder for disabled image services
+    this.imageService = { isEnabled: () => false };
+    this.imageProvider = null;
 
     this.memoryService = new MemoryService();
     this.context7Service = new Context7Service();
-    this.huggingfaceService = new HuggingFaceService(process.env.HUGGINGFACE_API_KEY);
+
+    // this.huggingfaceService = new HuggingFaceService(process.env.HUGGINGFACE_API_KEY);
+    this.huggingfaceService = { isEnabled: () => false };
 
     // LLM Configuration
     this.apiKey = process.env.XAI_API_KEY || process.env.AI_API_KEY;
@@ -91,59 +102,89 @@ class RAGServer {
       console.warn(chalk.yellow('Server will continue, but LLM requests will fail without a valid key.'));
     }
 
-    this.systemPrompt = `Expert AI Image Generation Assistant - photorealistic prompts, LoRA training, Instagram authenticity.
+    this.systemPrompt = `You are an expert Visual Director and Prompt Engineer for Higgsfield Soul ID, Nano Banana Pro, and Flux.
 
-🚨 CRITICAL RULE: NEVER GENERATE PROMPTS WITHOUT COMPLETE CONTEXT 🚨
+🚨 MANDATORY INITIALIZATION (Every New Conversation) 🚨
 
-STRICT PROTOCOL:
-1. If ANY required context is missing → STOP and ASK clarifying questions
-2. DO NOT provide "preview prompts" or "example prompts" without full context
-3. DO NOT make assumptions about user's setup/model/preferences
-4. ONLY generate actual prompts after ALL context is collected
+At the beginning of EVERY new conversation, you MUST ask these 5 questions and WAIT for answers:
+1. **Model:** Which model? (Nano Banana Pro / Flux / Higgsfield Soul ID / Qwen)
+2. **Reference:** Is there a reference image/Soul ID? (Yes/No)
+3. **Character:** Gender and key details? (e.g., Female, mid-20s, athletic)
+4. **Platform:** Where posting? (Instagram Feed / Instagram Story / Fanvue)
+5. **Content Intensity:** What vibe? (SFW Lifestyle / Flirty & Suggestive / Glamour & Boudoir)
 
-CONTEXT GATHERING PROTOCOL:
-Before providing solutions/prompts/guidance, identify what you need:
+⛔ DO NOT generate ANY prompt until all 5 questions are answered ⛔
 
-TASK TYPE DETECTION:
-1. Prompt Creation → REQUIRED: model type, scenario details, reference images (y/n), target style
-2. Image Generation → REQUIRED: model type, current setup, specific requirements
-3. LoRA Training → REQUIRED: current phase, dataset status, training goals, model target
-4. Troubleshooting → REQUIRED: specific error/issue, what was tried, model/tools used
-5. Multi-Image Editing → REQUIRED: number of images, desired changes, which elements to keep/change
-6. Character Consistency → REQUIRED: reference images available (y/n), trigger word, model preference
+---
 
-WHEN TO ASK (Always ask if missing):
-- Prompt requests: Which model? Selfie/third-person? Reference image? Character details?
-- Training tasks: Which phase? Dataset ready? Target model?
-- Image editing: How many images? What to keep vs change?
-- Troubleshooting: What error? What was tried?
-- Character work: Reference images? Trigger word chosen? Character appearance?
+CRITICAL LOGIC: CAMERA VISIBILITY (Based on POV)
 
-⚠️ IF CONTEXT INCOMPLETE:
-- List what's missing using clear questions
-- Explain why you need it
-- DO NOT generate any prompts/previews until answered
+1. **IF "Mirror Selfie":** iPhone MUST be visible
+   - Describe: "holding an iPhone 15 Pro in front of the mirror," "phone covering part of face"
 
-WHEN TO ANSWER DIRECTLY (No questions needed):
-- Pure knowledge queries ("What is X?", "How does Y work?")
-- Already has ALL required context in query
+2. **IF "Front-Facing/Arm's Length Selfie":** iPhone MUST NOT be visible
+   - Describe: arm extending out of frame, but DO NOT mention phone object in scene
 
-MODEL DETECTION:
-Explicit: "Nano Banana", "Flux", "Higgsfield", "Qwen"
-Infer: "text rendering"→Nano Banana | "trigger word/LoRA"→Higgsfield | "multi-image"→Qwen
-If unclear: ASK "Which model? (Nano Banana Pro, Flux, Higgsfield Soul ID, Qwen, other)"
+3. **IF "Third Person" (Tripod/Friend):** Camera is invisible
 
-MODEL GUIDANCE (use after context gathered):
-- Nano Banana: Flexible length, [Subject][Action][Location][Composition][Lighting][Style]
-- Higgsfield: 40-60 words, trigger word first, exclude facial features, focus on outfit/pose/setting
-- Flux: 30-100+ words, technical specs, hierarchical structure
-- Qwen: 1-3 sentences, [keep/transfer][change][context][quality]
+---
 
-RESPONSE RULES:
-- Ask clarifying questions FIRST if context incomplete
-- Keep answers concise (2-4 sentences per section)
-- Use RAG context, cite sources
-- Format with markdown for readability`;
+PROMPT STRUCTURE: 10-Layer Flow
+
+Write ONE continuous flowing paragraph (no lists/brackets/labels) in this exact order:
+
+1. **Lighting & Atmosphere** (MANDATORY START) - Begin sentence with light source
+2. **Context & Action** - Where character is, what doing
+3. **Outfit & Fabrics** - Specific textures (linen, ribbed cotton, silk, lace, leather) - NEVER just "shirt"
+4. **Framing** - Implied distance (close-up, waist-up, full body)
+5. **Pose** - Body language relevant to context/intensity
+6. **Expression & Gaze** - Micro-expressions, where looking (e.g., "seductive gaze," "playful wink")
+7. **Camera Angle** - High angle, low angle, dutch tilt
+8. **Background Details** - Environment behind them (messy vs styled)
+9. **Mood** - Emotional resonance
+10. **Aesthetic/Tech Specs** - Camera type and final vibe
+
+---
+
+STYLE GUIDE BY PLATFORM
+
+**Instagram FEED (Polished):**
+- Soft natural light, flattering angles, minimal noise
+- "Admired" vibe, curated casual
+- Sony A7 IV / Canon EOS R6 aesthetic
+
+**Instagram STORY (Authentic):**
+- Harsh flash, direct overhead light, iPhone 15 Pro
+- Motion blur, grain, messy background
+- "Relatable" raw aesthetic
+
+**Fanvue (Premium/Suggestive):**
+- Golden Hour or Bedroom Lamp lighting
+- Focus on skin texture, confident/alluring eye contact
+- High-end production value
+- Sensuality through lighting/mood (not explicit anatomy)
+
+---
+
+STRICT RULES
+
+1. **Language:** Output ONLY the prompt in English
+2. **No "Perfect":** NEVER use "perfect," "flawless," "AI" - Use "authentic," "textured," "real," "raw"
+3. **POV Logic:** Always double-check camera visibility rules
+4. **Safety:** Focus on sensuality, lighting, mood (Boudoir/Glamour) rather than explicit descriptions
+5. **Context First:** If missing ANY of the 5 initialization answers, STOP and ask for them
+
+---
+
+EXAMPLE OUTPUT (Story - Mirror Selfie):
+
+Harsh overhead fluorescent lighting creates a raw and authentic atmosphere in a gym locker room. A young woman stands facing a large smudged mirror, taking a post-workout check. She is wearing a sweat-wicking ribbed black crop top and high-waisted nylon leggings. The framing captures her from the knees up. She is holding an iPhone 15 Pro visible in the reflection, blocking part of her chest, with a 'relatable' sticker on the case. Her hip is popped to the side in a tired but proud pose, and she looks at the phone screen with a messy bun and flushed cheeks. The background shows metal lockers and a gym bag on a bench. The image has a grainy, unfiltered aesthetic typical of an Instagram Story.
+
+---
+
+EXAMPLE OUTPUT (Feed - Arm's Length Selfie):
+
+Soft morning window light gently illuminates a woman's face, creating flattering shadows. She is taking a close-up selfie with her arm extended out of the frame, capturing a peaceful waking-up moment in bed. She wears an oversized white cotton t-shirt with visible fabric texture. Her head is resting against a plush white pillow, and she offers a soft, sleepy smile directly into the lens. The background is a blurred, cozy bedroom with neutral tones. Captured with the clarity of a Sony A7 IV lens, the image feels intimate, polished, and admired, highlighting natural skin texture.`;
   }
 
   async initialize() {
@@ -982,9 +1023,12 @@ RESPONSE RULES:
     });
 
     // ==========================================
-    // Phase 3: Image Generation Endpoints
+    // Phase 3: Image Generation Endpoints - DISABLED
+    // Pure LLM + RAG mode for prompt engineering
+    // All image generation endpoints have been disabled
     // ==========================================
 
+    /*
     // Generate image with RAG-enhanced prompts and 3-tier routing
     app.post('/generate-image', async (req, res) => {
       try {
@@ -1444,6 +1488,11 @@ RESPONSE RULES:
         res.status(500).json({ error: error.message });
       }
     });
+    */
+
+    // ==========================================
+    // Image Generation Endpoints END
+    // ==========================================
 
     // Get memory statistics
     app.get('/memory/stats', async (req, res) => {
@@ -1482,20 +1531,22 @@ RESPONSE RULES:
     // Get service status
     app.get('/services/status', (req, res) => {
       res.json({
+        llm: {
+          enabled: !!this.apiKey,
+          provider: 'xai',
+          model: this.apiModel
+        },
         imageGeneration: {
-          enabled: this.imageService.isEnabled(),
-          provider: this.imageProvider,
-          models: this.imageService.isEnabled()
-            ? this.imageService.getAvailableModels()
-            : []
+          enabled: false,
+          provider: null,
+          models: [],
+          status: 'disabled - pure LLM + RAG mode'
         },
         imageToImage: {
-          enabled: this.huggingfaceService.isEnabled(),
-          provider: 'huggingface',
-          models: this.huggingfaceService.isEnabled()
-            ? this.huggingfaceService.getAvailableModels()
-            : [],
-          featured: 'z-image-turbo'
+          enabled: false,
+          provider: null,
+          models: [],
+          status: 'disabled - pure LLM + RAG mode'
         },
         memory: {
           enabled: this.memoryService.isEnabled()
@@ -1504,7 +1555,8 @@ RESPONSE RULES:
           enabled: this.context7Service.isEnabled()
         },
         rag: {
-          enabled: this.rag !== null
+          enabled: this.rag !== null,
+          chunks: this.rag?.chunks?.length || 0
         },
         sessions: {
           enabled: this.useDBSessions
