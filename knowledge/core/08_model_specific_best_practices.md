@@ -65,6 +65,88 @@ Book cover with title "The Future of AI". Modern minimalist design. Blue and whi
 Luxury watch on marble surface. Close-up macro. Dramatic lighting. High-end product photography.
 ```
 
+### Text Rendering for Branded Content
+
+**Leveraging NBP's unique text capability:**
+
+Nano Banana Pro excels at rendering legible text directly in images - a rare capability among image generation models. This makes it ideal for branded content, memes, motivational posts, and any content requiring text overlays.
+
+**Branded gym content:**
+```
+Athletic woman in gym, wearing branded athletic wear, mirror shot, motivational text overlay "NO EXCUSES" in bold sans-serif font, gym setting, bright lighting, fitness motivation aesthetic, text clearly legible, Instagram fitness content style
+```
+
+**Coffee shop branded:**
+```
+Woman at cafe holding branded coffee cup, coffee shop logo visible on cup, "COFFEE FIRST" text overlay in casual script font, cozy cafe setting, natural light, lifestyle branded content, text rendering clear, Instagram lifestyle aesthetic
+```
+
+**Fanvue exclusive text (for PPV teasers):**
+```
+Intimate boudoir shot, elegant lingerie, "EXCLUSIVE CONTENT" text overlay in elegant serif font, bedroom setting, soft lighting, premium content teaser aesthetic, text clearly rendered, Fanvue exclusive style
+```
+
+**Text rendering specifications:**
+- Font style in quotes: `"Text Here" in bold sans-serif font`
+- Placement: `text overlay in [top corner/center/bottom], clearly legible`
+- Integration: `text naturally integrated into image, not obstructing subject`
+
+### Instagram/Fanvue Optimized Examples
+
+**Instagram casual content:**
+
+**Morning bed selfie:**
+```
+Young woman just woke up in bed, taking selfie holding iPhone above face, lying on rumpled white sheets, messy bed hair, no makeup showing natural skin texture, morning window light from right, sleepy peaceful smile, arm visible in frame, authentic morning-in-bed selfie, Instagram quality, natural realistic skin.
+```
+
+**Gym mirror flex:**
+```
+Athletic woman gym mirror selfie, black leggings grey sports bra, holding iPhone at chest, post-workout slight sweat, defined abs visible, gym lockers background, harsh fluorescent lighting, confident flexing pose, messy ponytail, authentic gym selfie, iPhone quality, natural athletic build.
+```
+
+**Coffee shop window:**
+```
+Woman at cafe table by window, holding white ceramic mug, wearing cozy sweater, soft natural window light from left, cafe interior background with plants, relaxed smile looking down at coffee, shot by friend on iPhone, lifestyle moment, authentic cafe vibe, natural composition.
+```
+
+**Bathroom mirror post-shower:**
+```
+Woman bathroom mirror selfie, wrapped in white towel, hair in towel wrap, steamy mirror with wiped circle, water droplets, harsh overhead bathroom light with phone flash starburst, fresh clean skin no makeup, authentic post-shower moment, Instagram Story quality, iPhone mirror selfie.
+```
+
+**Beach golden hour:**
+```
+Woman walking on beach at sunset, wearing bikini, hair windswept, golden hour lighting, ocean and sunset sky background, relaxed vacation smile, shot by partner on iPhone, casual walking pose, beach vacation aesthetic, authentic travel photo, natural smartphone quality.
+```
+
+**Fanvue premium content:**
+
+**Premium gym content:**
+```
+Athletic woman with defined toned abs and arms, standing in gym, wearing tight-fitting black Gymshark leggings and sports bra, bright gym lighting from large windows, confident athletic pose showcasing physique, gym equipment visible in background, shot on Canon EOS R5 85mm, professional fitness photography, muscle definition highlighted, photorealistic, 8K detail.
+```
+
+**Bedroom boudoir elegant:**
+```
+Beautiful woman in her mid-20s wearing elegant black lace lingerie set with intricate floral patterns, lying on bed with luxurious white sheets, soft natural window light from right creating gentle shadows on body curves, confident sensual expression with alluring gaze, side-lying pose with head resting on arm, shot on Canon EOS R5 85mm f/1.8, professional boudoir photography, natural skin texture with healthy glow, photorealistic, high detail.
+```
+
+**Hotel room intimate:**
+```
+Woman in elegant hotel room, wearing silk robe partially open revealing lingerie, sitting on edge of luxury hotel bed, soft hotel room lighting, confident intimate expression, styled hotel interior visible, upscale travel boudoir vibe, shot on Canon EOS R5, professional quality, photorealistic.
+```
+
+**Athleisure lifestyle premium:**
+```
+Fit woman wearing form-fitting athleisure outfit, standing by large windows in modern apartment, natural daylight streaming in, confident lifestyle pose, body-positive casual stance, urban lifestyle setting, shot on Sony A7IV, elevated lifestyle photography, photorealistic quality.
+```
+
+**Boudoir window light:**
+```
+Woman standing by bedroom window, wearing sheer robe over lingerie, golden hour sunlight streaming through creating warm backlight, confident pose looking over shoulder, bedroom interior softly visible, shot on Canon EOS R5 85mm f/1.4, professional boudoir style, photorealistic.
+```
+
 ---
 
 ## 2. Higgsfield Soul ID

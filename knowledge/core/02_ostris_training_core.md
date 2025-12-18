@@ -662,6 +662,80 @@ Generate 5-10 images per prompt at different seeds. Verify consistency.
 
 ---
 
+### 8.4 Character Consistency Frameworks
+
+#### Feature Priority Hierarchy
+
+**Consistency priority ranking (1 = most critical):**
+
+1. **Face shape and structure** - Fundamental identity
+2. **Eye color and shape** - Primary recognition feature
+3. **Skin tone** - Immediately noticeable consistency
+4. **Hair color** - High impact on identity
+5. **Body type/build** - Overall silhouette consistency
+6. **Nose and mouth structure** - Facial identity markers
+7. **Hair length baseline** - Should stay relatively consistent
+8. **Distinctive features (freckles, moles)** - Recognition boosters
+9. **Eye details (brows, lashes)** - Secondary facial features
+10. **Hair styling variations** - Can change freely within length constraint
+
+**Critical rule:** If Tier 1 anchors (1-4) remain consistent, variations in Tier 2-3 won't break character identity.
+
+#### Character Definition Tiers
+
+**Tier 1: Identity Anchors** (CRITICAL - must remain consistent across ALL generations):
+- Face shape, eye characteristics, nose structure, mouth/lips, skin tone, hair color, body type
+
+**Tier 2: Defining Characteristics** (High priority for recognizability):
+- Hair length baseline, distinctive features (freckles, dimples, moles), eye details (brows, lashes), body characteristics
+
+**Tier 3: Variable Details** (Can change without breaking consistency):
+- Hair styling (up, down, braided), makeup variations, expressions, clothing, accessories
+
+#### Modular Base Character Template
+
+**Template structure:**
+
+```
+BASE CHARACTER DEFINITION (use in every prompt):
+---
+[trigger_word if LoRA], woman in her [age range], [face shape] face, [eye color] eyes, [nose description] nose, [lip description] lips, [skin tone] skin with natural texture, [hair color and length] hair, [body type] build
+
+CONSISTENT DETAILS (include when visible):
+---
+[distinctive features like freckles/dimples/moles]
+[eyebrow and eyelash characteristics]
+
+VARIABLE ELEMENTS (change per scenario):
+---
+Hair style: [specific styling for this shot]
+Makeup: [makeup level for this shot]
+Expression: [emotion/expression for this shot]
+Outfit: [clothing for this scenario]
+Setting: [location/environment]
+Pose: [specific pose for this shot]
+Lighting: [lighting setup]
+```
+
+**Example filled template:**
+
+```
+BASE CHARACTER: grace_char, woman in her mid-20s, oval face shape, blue eyes, straight nose, full lips, fair skin tone with natural texture visible pores, long brown hair past shoulders, athletic toned build
+
+CONSISTENT: freckles across nose and cheeks, defined arched eyebrows, long dark lashes, dimples when smiling
+
+VARIABLE FOR THIS SHOT:
+Hair style: hair in high ponytail
+Makeup: natural minimal makeup
+Expression: confident smile showing dimples
+Outfit: black Lululemon leggings and grey sports bra
+Setting: gym locker room with mirror and benches
+Pose: standing in front of mirror, hand on hip
+Lighting: harsh fluorescent overhead gym lighting
+```
+
+---
+
 ## 9. Resources
 
 **Ostris AI Toolkit:**
